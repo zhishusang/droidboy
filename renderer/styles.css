@@ -175,7 +175,8 @@ table.files tbody tr.selected { background: var(--row-selected); box-shadow: ins
 
 .grid-wrap {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(104px, 124px));
+  justify-content: start;
   gap: 10px;
   padding: 14px;
   align-content: start;
@@ -191,17 +192,25 @@ table.files tbody tr.selected { background: var(--row-selected); box-shadow: ins
 .panes.collapsed-local #localPane { display: none; }
 .panes.collapsed-remote #remotePane { display: none; }
 .pane-strip {
-  flex: 0 0 34px; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; gap: 10px;
-  border: 1px solid var(--border); border-radius: 12px;
-  background: var(--surface); color: var(--muted);
-  cursor: pointer; font-size: 13px; padding: 12px 0;
-  box-shadow: var(--shadow-sm);
+  flex: 0 0 30px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 14px;
+  border: none; border-radius: 14px;
+  background: linear-gradient(180deg, var(--surface2), var(--surface));
+  color: var(--muted);
+  cursor: pointer; font-size: 12px; padding: 14px 0;
+  box-shadow: var(--shadow-sm), var(--inset-top);
+  transition: color 0.12s ease, background 0.12s ease;
 }
 .pane-strip.hidden { display: none; }
-.pane-strip:hover { color: var(--text); border-color: var(--accent); }
-.pane-strip span:first-child, .pane-strip span:last-child { writing-mode: vertical-rl; letter-spacing: 2px; }
-.pane-strip .strip-arrow { writing-mode: horizontal-tb; font-size: 15px; }
+.pane-strip:hover { color: var(--text); background: linear-gradient(180deg, var(--row-hover), var(--surface2)); }
+.strip-chev {
+  display: flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; border-radius: 50%;
+  background: var(--accent); color: var(--accent-text);
+  font-size: 15px; line-height: 1; font-weight: 700;
+  box-shadow: 0 2px 6px rgba(16, 24, 40, 0.22);
+}
+.strip-label { writing-mode: vertical-rl; letter-spacing: 3px; font-weight: 600; }
 .collapse-btn { margin-left: -2px; }
 .context-menu {
   position: fixed; z-index: 80; min-width: 180px;
@@ -282,7 +291,7 @@ table.files tbody tr.drop-target { background: color-mix(in srgb, var(--accent) 
 .svg-icon { display: inline-flex; }
 .svg-icon svg { display: block; }
 .svg-icon.small svg { width: 19px; height: 19px; }
-.svg-icon.big svg { width: 52px; height: 52px; filter: drop-shadow(0 3px 4px rgba(16, 24, 40, 0.16)); }
+.svg-icon.big svg { width: 58px; height: 58px; filter: drop-shadow(0 3px 4px rgba(16, 24, 40, 0.16)); }
 .file-icon { display: inline-flex; vertical-align: -4px; margin-right: 5px; }
 .grid-name {
   margin-top: 7px; font-size: 12px; font-weight: 500; text-align: center;

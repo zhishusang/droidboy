@@ -183,7 +183,7 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 const SVG_ICONS = {
-  folder: '<svg viewBox="0 0 48 48"><defs><linearGradient id="fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cc0f2"/><stop offset="1" stop-color="#3f8fd9"/></linearGradient></defs><path d="M4 12a4 4 0 0 1 4-4h9l4 5h19a4 4 0 0 1 4 4v3H4z" fill="#5aa9e6"/><path d="M4 17h40v17a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" fill="url(#fg)"/></svg>',
+  folder: '<svg viewBox="0 0 48 48"><defs><linearGradient id="fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#93cdf7"/><stop offset="1" stop-color="#57a5e6"/></linearGradient></defs><path d="M6 15a3.5 3.5 0 0 1 3.5-3.5h9.5l4.5 5.5H39A3.5 3.5 0 0 1 42.5 20.5V40A3.5 3.5 0 0 1 39 43.5H9.5A3.5 3.5 0 0 1 6 40z" fill="#3f8fd9"/><path d="M6 21.5h36.5V40A3.5 3.5 0 0 1 39 43.5H9.5A3.5 3.5 0 0 1 6 40z" fill="url(#fg)"/><path d="M6 21.5h36.5v2.2H6z" fill="#ffffff" opacity="0.35"/></svg>',
   link: '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="19" fill="#e8eef7"/><path d="M20 28a5 5 0 0 0 7 0l5-5a5 5 0 1 0-7-7l-2 2" fill="none" stroke="#3f8fd9" stroke-width="3.4" stroke-linecap="round"/><path d="M28 20a5 5 0 0 0-7 0l-5 5a5 5 0 1 0 7 7l2-2" fill="none" stroke="#3f8fd9" stroke-width="3.4" stroke-linecap="round"/></svg>',
   image: '<svg viewBox="0 0 48 48"><rect x="6" y="8" width="36" height="32" rx="4" fill="#eef6ee" stroke="#7bb87b" stroke-width="2"/><circle cx="16" cy="17" r="3.4" fill="#f4b942"/><path d="M8 36l10-11 7 7 5-5 10 9z" fill="#6db56d"/></svg>',
   video: '<svg viewBox="0 0 48 48"><rect x="6" y="10" width="36" height="28" rx="4" fill="#2b2f3a"/><path d="M21 18l12 6-12 6z" fill="#fff"/></svg>',
