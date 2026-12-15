@@ -290,7 +290,7 @@ table.files tbody tr.drop-target { background: color-mix(in srgb, var(--accent) 
 .grid-icon { line-height: 1.15; }
 .svg-icon { display: inline-flex; }
 .svg-icon svg { display: block; }
-.svg-icon.small svg { width: 19px; height: 19px; }
+.svg-icon.small svg { width: 22px; height: 22px; }
 .svg-icon.big svg { width: 58px; height: 58px; filter: drop-shadow(0 3px 4px rgba(16, 24, 40, 0.16)); }
 .file-icon { display: inline-flex; vertical-align: -4px; margin-right: 5px; }
 .grid-name {
