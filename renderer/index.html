@@ -2,7 +2,7 @@
 <html lang="zh">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:">
 <title>DroidBoy</title>
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -120,6 +120,8 @@
     <button id="previewDelete" class="preview-btn danger"></button>
   </div>
 </div>
+
+<div id="contextMenu" class="context-menu hidden"></div>
 
 <!-- Generic modal -->
 <div id="modalOverlay" class="modal-overlay hidden">

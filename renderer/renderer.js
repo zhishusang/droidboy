@@ -22,6 +22,9 @@ const I18N = {
     previewDeleteBtnArmed: '确认删除',
     previewDeleteConfirm: (name) => `删除「${name}」？再按一次 ⌫ 或点「确认删除」`,
     previewDeleted: (name) => `✓ 已删除 ${name}`,
+    menuPreview: '预览', menuOpen: '打开', menuSelectAll: '全选',
+    menuRefreshPane: '刷新此栏', menuPrev: '上一张', menuNext: '下一张',
+    menuClosePreview: '关闭预览',
     transferTitle: '传输',
     noDevice: '未检测到设备',
     deviceReady: (m, s) => `已连接：${m || s}`,
@@ -74,6 +77,9 @@ const I18N = {
     previewDeleteBtnArmed: 'Confirm delete',
     previewDeleteConfirm: (name) => `Delete "${name}"? Press ⌫ again or click Confirm`,
     previewDeleted: (name) => `✓ Deleted ${name}`,
+    menuPreview: 'Preview', menuOpen: 'Open', menuSelectAll: 'Select All',
+    menuRefreshPane: 'Refresh Pane', menuPrev: 'Previous', menuNext: 'Next',
+    menuClosePreview: 'Close Preview',
     colName: 'Name', colSize: 'Size', colDate: 'Modified',
     transferTitle: 'Transfers',
     noDevice: 'No device detected',
@@ -313,6 +319,17 @@ function renderPane(side) {
   const attach = (el, entry, idx) => {
     el.addEventListener('click', (ev) => onRowClick(side, idx, ev));
     el.addEventListener('dblclick', () => onRowDblClick(side, entry));
+    el.addEventListener('contextmenu', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      state.activePane = side;
+      if (!pane.selected.has(entry.name)) {
+        pane.selected = new Set([entry.name]);
+        pane.anchor = idx;
+        renderPane(side);
+      }
+      entryContextMenu(side, entry, ev.clientX, ev.clientY);
+    });
     el.addEventListener('dragstart', (ev) => {
       if (!pane.selected.has(entry.name)) {
         pane.selected = new Set([entry.name]);
@@ -511,11 +528,16 @@ async function showPreviewImage() {
   const seq = ++preview.loadSeq;
   const r = await api.previewImageData({ side: preview.side, serial: state.serial, filePath: join(preview.dir, name) });
   if (seq !== preview.loadSeq || !preview.open) return;
-  els.previewLoading.classList.add('hidden');
   if (r.ok) {
+    els.previewImg.onerror = () => {
+      els.previewLoading.textContent = t('opFailed', name);
+      els.previewLoading.classList.remove('hidden');
+    };
+    els.previewImg.onload = () => els.previewLoading.classList.add('hidden');
     els.previewImg.src = r.dataUrl;
   } else {
     els.previewImg.removeAttribute('src');
+    els.previewLoading.textContent = t('opFailed', r.error || '');
     log(t('opFailed', r.error || ''), 'fail');
   }
   // Keep the pane selection in sync so closing lands on the same file.
@@ -569,6 +591,85 @@ $('previewClose').addEventListener('click', closePreview);
 $('previewPrev').addEventListener('click', () => stepPreview(-1));
 $('previewNext').addEventListener('click', () => stepPreview(1));
 els.previewDelete.addEventListener('click', deletePreviewImage);
+
+// ---------------------------------------------------------------------------
+// Context menus (right-click)
+// ---------------------------------------------------------------------------
+const contextMenuEl = $('contextMenu');
+
+function hideContextMenu() {
+  contextMenuEl.classList.add('hidden');
+  contextMenuEl.innerHTML = '';
+}
+
+function showContextMenu(x, y, items) {
+  contextMenuEl.innerHTML = '';
+  for (const item of items) {
+    if (item.sep) {
+      const sep = document.createElement('div');
+      sep.className = 'sep';
+      contextMenuEl.appendChild(sep);
+      continue;
+    }
+    const btn = document.createElement('button');
+    btn.textContent = item.label;
+    if (item.danger) btn.className = 'danger';
+    btn.disabled = !!item.disabled;
+    btn.addEventListener('click', () => { hideContextMenu(); item.action(); });
+    contextMenuEl.appendChild(btn);
+  }
+  contextMenuEl.classList.remove('hidden');
+  const rect = contextMenuEl.getBoundingClientRect();
+  contextMenuEl.style.left = Math.min(x, window.innerWidth - rect.width - 8) + 'px';
+  contextMenuEl.style.top = Math.min(y, window.innerHeight - rect.height - 8) + 'px';
+}
+
+document.addEventListener('click', (ev) => {
+  if (!contextMenuEl.contains(ev.target)) hideContextMenu();
+});
+document.addEventListener('keydown', (ev) => {
+  if (ev.code === 'Escape') hideContextMenu();
+});
+
+function entryContextMenu(side, entry, x, y) {
+  const pane = state[side];
+  const single = pane.selected.size === 1;
+  const items = [];
+  if (entry.type === 'file') items.push({ label: t('menuPreview'), action: () => previewEntry(side, entry) });
+  else items.push({ label: t('menuOpen'), action: () => onRowDblClick(side, entry) });
+  if (side === 'local') {
+    items.push({ label: t('upload'), disabled: !state.serial, action: () => startTransfer('push', selectedPaths('local')) });
+  } else {
+    items.push({ label: t('download'), disabled: !state.serial, action: () => startTransfer('pull', selectedPaths('remote')) });
+  }
+  items.push({ sep: true });
+  items.push({ label: t('rename'), disabled: !single, action: renameSelected });
+  items.push({ label: t('delete'), danger: true, action: deleteSelected });
+  items.push({ sep: true });
+  items.push({ label: t('newFolder'), action: newFolderInActivePane });
+  items.push({ label: t('menuRefreshPane'), action: () => (side === 'local' ? loadLocal(pane.dir) : loadRemote(pane.dir)) });
+  showContextMenu(x, y, items);
+}
+
+function paneContextMenu(side, x, y) {
+  const pane = state[side];
+  showContextMenu(x, y, [
+    { label: t('newFolder'), action: newFolderInActivePane },
+    { label: t('menuSelectAll'), action: () => { pane.selected = new Set(pane.entries.map((e) => e.name)); renderPane(side); } },
+    { label: t('menuRefreshPane'), action: () => (side === 'local' ? loadLocal(pane.dir) : loadRemote(pane.dir)) },
+  ]);
+}
+
+els.previewOverlay.addEventListener('contextmenu', (ev) => {
+  ev.preventDefault();
+  showContextMenu(ev.clientX, ev.clientY, [
+    { label: t('previewDeleteBtn'), danger: true, action: deletePreviewImage },
+    { sep: true },
+    { label: t('menuPrev'), action: () => stepPreview(-1) },
+    { label: t('menuNext'), action: () => stepPreview(1) },
+    { label: t('menuClosePreview'), action: closePreview },
+  ]);
+});
 
 function gridColumns(side) {
   const grid = side === 'local' ? els.localGrid : els.remoteGrid;
@@ -864,7 +965,7 @@ async function deleteSelected() {
 }
 $('btnDelete').addEventListener('click', deleteSelected);
 
-$('btnNewFolder').addEventListener('click', async () => {
+async function newFolderInActivePane() {
   const side = state.activePane;
   if (side === 'remote' && !state.serial) { log(t('needDevice'), 'fail'); return; }
   const r = await showModal({
@@ -885,9 +986,10 @@ $('btnNewFolder').addEventListener('click', async () => {
   if (!res.ok) log(t('opFailed', res.error), 'fail');
   if (side === 'local') await loadLocal(state.local.dir);
   else await loadRemote(state.remote.dir);
-});
+}
+$('btnNewFolder').addEventListener('click', newFolderInActivePane);
 
-$('btnRename').addEventListener('click', async () => {
+async function renameSelected() {
   const side = state.activePane;
   const pane = state[side];
   if (pane.selected.size !== 1) { log(t('pickOneFirst'), 'fail'); return; }
@@ -914,7 +1016,8 @@ $('btnRename').addEventListener('click', async () => {
   if (!res.ok) log(t('opFailed', res.error), 'fail');
   if (side === 'local') await loadLocal(state.local.dir);
   else await loadRemote(state.remote.dir);
-});
+}
+$('btnRename').addEventListener('click', renameSelected);
 
 // ---------------------------------------------------------------------------
 // Navigation & sorting
@@ -948,6 +1051,11 @@ document.querySelectorAll('th.sortable').forEach((th) => {
 // Drag & drop
 // ---------------------------------------------------------------------------
 function setupDrop(el, side) {
+  el.addEventListener('contextmenu', (ev) => {
+    ev.preventDefault();
+    state.activePane = side;
+    paneContextMenu(side, ev.clientX, ev.clientY);
+  });
   el.addEventListener('dragover', (ev) => {
     ev.preventDefault();
     ev.dataTransfer.dropEffect = 'copy';
