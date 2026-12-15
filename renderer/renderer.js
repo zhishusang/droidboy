@@ -17,6 +17,11 @@ const I18N = {
     viewList: '列表', viewGrid: '图标',
     previewing: (name) => `预览 ${name}（空格键快速查看）`,
     movedInto: (n, folder) => `✓ 已把 ${n} 项移入「${folder}」`,
+    previewHint: '←/→ 浏览 · ⌫ 删除 · Esc 关闭',
+    previewDeleteBtn: '删除这张',
+    previewDeleteBtnArmed: '确认删除',
+    previewDeleteConfirm: (name) => `删除「${name}」？再按一次 ⌫ 或点「确认删除」`,
+    previewDeleted: (name) => `✓ 已删除 ${name}`,
     transferTitle: '传输',
     noDevice: '未检测到设备',
     deviceReady: (m, s) => `已连接：${m || s}`,
@@ -64,6 +69,11 @@ const I18N = {
     viewList: 'List', viewGrid: 'Icons',
     previewing: (name) => `Previewing ${name} (Space = Quick Look)`,
     movedInto: (n, folder) => `✓ Moved ${n} item(s) into "${folder}"`,
+    previewHint: '←/→ browse · ⌫ delete · Esc close',
+    previewDeleteBtn: 'Delete',
+    previewDeleteBtnArmed: 'Confirm delete',
+    previewDeleteConfirm: (name) => `Delete "${name}"? Press ⌫ again or click Confirm`,
+    previewDeleted: (name) => `✓ Deleted ${name}`,
     colName: 'Name', colSize: 'Size', colDate: 'Modified',
     transferTitle: 'Transfers',
     noDevice: 'No device detected',
@@ -134,6 +144,10 @@ const els = {
   progressBar: $('progressBar'), transferStatus: $('transferStatus'), transferLog: $('transferLog'),
   modalOverlay: $('modalOverlay'), modalTitle: $('modalTitle'), modalBody: $('modalBody'),
   modalInput: $('modalInput'), modalActions: $('modalActions'),
+  previewOverlay: $('previewOverlay'), previewImg: $('previewImg'),
+  previewName: $('previewName'), previewCount: $('previewCount'),
+  previewHint: $('previewHint'), previewConfirm: $('previewConfirm'),
+  previewDelete: $('previewDelete'), previewLoading: $('previewLoading'),
 };
 
 // ---------------------------------------------------------------------------
@@ -444,10 +458,34 @@ function onRowDblClick(side, entry) {
   previewEntry(side, entry);
 }
 
+const IMAGE_EXTS = new Set(['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg', 'avif', 'heic', 'heif', 'tiff', 'tif']);
+function isImageName(name) {
+  const dot = name.lastIndexOf('.');
+  return dot > 0 && IMAGE_EXTS.has(name.slice(dot + 1).toLowerCase());
+}
+
+// In-app image preview: qlmanage runs in its own process and never reports
+// which file is on screen, so Delete could not work there. Images preview
+// here instead, with arrow browsing and delete; other files keep qlmanage.
+const preview = { open: false, side: null, dir: '', names: [], index: 0, armed: false, loadSeq: 0 };
+
 async function previewEntry(side, entry) {
   if (!entry || entry.type !== 'file') return;
   const pane = state[side];
   const join = side === 'local' ? localJoin : remoteJoin;
+  if (isImageName(entry.name)) {
+    preview.side = side;
+    preview.dir = pane.dir;
+    preview.names = pane.entries.filter((e) => e.type === 'file' && isImageName(e.name)).map((e) => e.name);
+    preview.index = Math.max(0, preview.names.indexOf(entry.name));
+    preview.armed = false;
+    preview.open = true;
+    els.previewOverlay.classList.remove('hidden');
+    els.previewDelete.textContent = t('previewDeleteBtn');
+    els.previewHint.textContent = t('previewHint');
+    await showPreviewImage();
+    return;
+  }
   // Rotate the file list so the chosen file opens first and the arrow keys
   // walk the rest of the folder in display order, like Finder Quick Look.
   const files = pane.entries.filter((e) => e.type === 'file');
@@ -458,6 +496,79 @@ async function previewEntry(side, entry) {
   const r = await api.quickLook({ side, serial: state.serial, filePaths });
   if (!r.ok) log(t('opFailed', r.error || ''), 'fail');
 }
+
+async function showPreviewImage() {
+  const name = preview.names[preview.index];
+  if (!name) { closePreview(); return; }
+  const join = preview.side === 'local' ? localJoin : remoteJoin;
+  els.previewName.textContent = name;
+  els.previewCount.textContent = `${preview.index + 1} / ${preview.names.length}`;
+  els.previewConfirm.classList.add('hidden');
+  els.previewDelete.classList.remove('armed');
+  els.previewDelete.textContent = t('previewDeleteBtn');
+  preview.armed = false;
+  els.previewLoading.classList.remove('hidden');
+  const seq = ++preview.loadSeq;
+  const r = await api.previewImageData({ side: preview.side, serial: state.serial, filePath: join(preview.dir, name) });
+  if (seq !== preview.loadSeq || !preview.open) return;
+  els.previewLoading.classList.add('hidden');
+  if (r.ok) {
+    els.previewImg.src = r.dataUrl;
+  } else {
+    els.previewImg.removeAttribute('src');
+    log(t('opFailed', r.error || ''), 'fail');
+  }
+  // Keep the pane selection in sync so closing lands on the same file.
+  const pane = state[preview.side];
+  pane.selected = new Set([name]);
+  pane.anchor = pane.entries.findIndex((e) => e.name === name);
+  renderPane(preview.side);
+}
+
+function stepPreview(delta) {
+  if (!preview.names.length) return;
+  preview.index = (preview.index + delta + preview.names.length) % preview.names.length;
+  showPreviewImage();
+}
+
+function closePreview() {
+  preview.open = false;
+  els.previewOverlay.classList.add('hidden');
+  els.previewImg.removeAttribute('src');
+}
+
+async function deletePreviewImage() {
+  const name = preview.names[preview.index];
+  if (!name) return;
+  if (!preview.armed) {
+    preview.armed = true;
+    els.previewConfirm.textContent = t('previewDeleteConfirm', name);
+    els.previewConfirm.classList.remove('hidden');
+    els.previewDelete.classList.add('armed');
+    els.previewDelete.textContent = t('previewDeleteBtnArmed');
+    return;
+  }
+  const join = preview.side === 'local' ? localJoin : remoteJoin;
+  const path = join(preview.dir, name);
+  const r = preview.side === 'local'
+    ? await api.deleteLocal([path])
+    : await api.deleteRemote(state.serial, [path]);
+  if (!r.ok) { log(t('opFailed', r.error || ''), 'fail'); return; }
+  log(t('previewDeleted', name), 'ok');
+  preview.names.splice(preview.index, 1);
+  if (preview.index >= preview.names.length) preview.index = preview.names.length - 1;
+  const pane = state[preview.side];
+  pane.selected = new Set();
+  if (preview.side === 'local') await loadLocal(pane.dir);
+  else await loadRemote(pane.dir);
+  if (!preview.names.length) closePreview();
+  else showPreviewImage();
+}
+
+$('previewClose').addEventListener('click', closePreview);
+$('previewPrev').addEventListener('click', () => stepPreview(-1));
+$('previewNext').addEventListener('click', () => stepPreview(1));
+els.previewDelete.addEventListener('click', deletePreviewImage);
 
 function gridColumns(side) {
   const grid = side === 'local' ? els.localGrid : els.remoteGrid;
@@ -498,8 +609,24 @@ document.addEventListener('keydown', (ev) => {
   const tag = (ev.target && ev.target.tagName) || '';
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
   if (!els.modalOverlay.classList.contains('hidden')) return;
+
+  if (preview.open) {
+    if (ev.code === 'Escape' || ev.code === 'Space') { ev.preventDefault(); closePreview(); }
+    else if (ev.code === 'ArrowRight' || ev.code === 'ArrowDown') { ev.preventDefault(); stepPreview(1); }
+    else if (ev.code === 'ArrowLeft' || ev.code === 'ArrowUp') { ev.preventDefault(); stepPreview(-1); }
+    else if (ev.code === 'Delete' || ev.code === 'Backspace') { ev.preventDefault(); deletePreviewImage(); }
+    else if (ev.code === 'Enter' && preview.armed) { ev.preventDefault(); deletePreviewImage(); }
+    return;
+  }
+
   const side = state.activePane;
   const pane = state[side];
+
+  if (ev.code === 'Delete' || ((ev.metaKey || ev.ctrlKey) && ev.code === 'Backspace')) {
+    ev.preventDefault();
+    deleteSelected();
+    return;
+  }
 
   if ((ev.metaKey || ev.ctrlKey) && ev.code === 'KeyA') {
     ev.preventDefault();
@@ -713,7 +840,7 @@ $('btnDownload').addEventListener('click', () => {
   startTransfer('pull', paths);
 });
 
-$('btnDelete').addEventListener('click', async () => {
+async function deleteSelected() {
   const side = state.activePane;
   const paths = selectedPaths(side);
   if (!paths.length) { log(t('pickOneFirst'), 'fail'); return; }
@@ -734,7 +861,8 @@ $('btnDelete').addEventListener('click', async () => {
   if (!res.ok) log(t('opFailed', res.error), 'fail');
   if (side === 'local') await loadLocal(state.local.dir);
   else await loadRemote(state.remote.dir);
-});
+}
+$('btnDelete').addEventListener('click', deleteSelected);
 
 $('btnNewFolder').addEventListener('click', async () => {
   const side = state.activePane;

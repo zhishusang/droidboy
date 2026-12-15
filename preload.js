@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('droidboy', {
   moveRemote: (serial, paths, destDir) => ipcRenderer.invoke('adb:moveRemote', serial, paths, destDir),
   transfer: (opts) => ipcRenderer.invoke('adb:transfer', opts),
   quickLook: (opts) => ipcRenderer.invoke('ql:preview', opts),
+  previewImageData: (opts) => ipcRenderer.invoke('preview:imageData', opts),
   onTransferProgress: (cb) => ipcRenderer.on('transfer:progress', (_e, payload) => cb(payload)),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),

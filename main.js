@@ -287,6 +287,37 @@ function openQuickLook(filePaths) {
   });
 }
 
+const PREVIEW_MIME = {
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif',
+  webp: 'image/webp', bmp: 'image/bmp', svg: 'image/svg+xml', avif: 'image/avif',
+  heic: 'image/heic', heif: 'image/heif', tiff: 'image/tiff', tif: 'image/tiff',
+};
+
+async function ensurePreviewCached(serial, remotePath) {
+  const cacheDir = path.join(os.tmpdir(), 'droidboy-preview');
+  await fsp.mkdir(cacheDir, { recursive: true });
+  const localPath = path.join(cacheDir, adb.baseName(remotePath));
+  if (!fs.existsSync(localPath)) {
+    const r = await runAdb(adb.pullArgs(serial, remotePath, cacheDir), { timeoutMs: 120000 });
+    if (!r.ok) throw new Error(r.output.trim().split(/\r?\n/).slice(-2).join(' ') || 'pull failed');
+  }
+  return localPath;
+}
+
+ipcMain.handle('preview:imageData', async (_e, { side, serial, filePath }) => {
+  try {
+    const localPath = side === 'local' ? filePath : await ensurePreviewCached(serial, filePath);
+    const stat = await fsp.stat(localPath);
+    if (stat.size > 40 * 1024 * 1024) return { ok: false, error: 'too-large' };
+    const ext = path.extname(localPath).slice(1).toLowerCase();
+    const mime = PREVIEW_MIME[ext] || 'application/octet-stream';
+    const data = await fsp.readFile(localPath);
+    return { ok: true, dataUrl: `data:${mime};base64,` + data.toString('base64') };
+  } catch (err) {
+    return { ok: false, error: String(err.message || err) };
+  }
+});
+
 ipcMain.handle('ql:preview', async (_e, { side, serial, filePaths }) => {
   try {
     const paths = Array.isArray(filePaths) ? filePaths : [filePaths];

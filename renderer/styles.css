@@ -188,6 +188,49 @@ table.files tbody tr.selected { background: var(--row-selected); box-shadow: ins
   transition: transform 0.1s ease, background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
 }
 .grid-card:hover { background: var(--row-hover); transform: translateY(-2px); box-shadow: var(--shadow-sm); }
+.preview-overlay {
+  position: fixed; inset: 0; z-index: 60;
+  display: flex; flex-direction: column;
+  background: rgba(10, 12, 16, 0.94);
+  color: #f2f4f8;
+}
+.preview-overlay.hidden { display: none; }
+.preview-top, .preview-bottom {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 16px;
+}
+.preview-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.preview-count { color: #aab3c5; font-variant-numeric: tabular-nums; }
+.preview-top .preview-btn { margin-left: auto; }
+.preview-stage {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  gap: 8px; min-height: 0; padding: 0 8px; position: relative;
+}
+.preview-img {
+  max-width: calc(100% - 96px); max-height: 100%;
+  object-fit: contain; border-radius: 6px;
+  box-shadow: 0 18px 50px rgba(0,0,0,0.55);
+}
+.preview-loading { position: absolute; color: #aab3c5; font-size: 28px; }
+.preview-loading.hidden { display: none; }
+.preview-nav {
+  flex: 0 0 auto; width: 40px; height: 64px; font-size: 30px;
+  border: none; border-radius: 10px; cursor: pointer;
+  background: rgba(255,255,255,0.08); color: #f2f4f8;
+}
+.preview-nav:hover { background: rgba(255,255,255,0.18); }
+.preview-bottom .preview-hint { color: #aab3c5; }
+.preview-confirm { color: #ffb4a2; font-weight: 600; }
+.preview-confirm.hidden { display: none; }
+.preview-btn {
+  border: 1px solid rgba(255,255,255,0.25); border-radius: 8px;
+  background: rgba(255,255,255,0.08); color: #f2f4f8;
+  padding: 6px 12px; cursor: pointer; font-size: 13px;
+}
+.preview-btn:hover { background: rgba(255,255,255,0.18); }
+.preview-btn.danger { margin-left: auto; border-color: rgba(255,120,100,0.6); color: #ffb4a2; }
+.preview-btn.danger:hover { background: rgba(255,90,70,0.25); }
+.preview-btn.danger.armed { background: rgba(255,90,70,0.45); color: #fff; }
 .grid-card.dragging, table.files tbody tr.dragging { opacity: 0.45; }
 .grid-card.drop-target {
   background: color-mix(in srgb, var(--accent) 16%, var(--surface));
