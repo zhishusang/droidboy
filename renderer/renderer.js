@@ -154,27 +154,42 @@ function formatDate(ms) {
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
+const SVG_ICONS = {
+  folder: '<svg viewBox="0 0 48 48"><defs><linearGradient id="fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cc0f2"/><stop offset="1" stop-color="#3f8fd9"/></linearGradient></defs><path d="M4 12a4 4 0 0 1 4-4h9l4 5h19a4 4 0 0 1 4 4v3H4z" fill="#5aa9e6"/><path d="M4 17h40v17a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" fill="url(#fg)"/></svg>',
+  link: '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="19" fill="#e8eef7"/><path d="M20 28a5 5 0 0 0 7 0l5-5a5 5 0 1 0-7-7l-2 2" fill="none" stroke="#3f8fd9" stroke-width="3.4" stroke-linecap="round"/><path d="M28 20a5 5 0 0 0-7 0l-5 5a5 5 0 1 0 7 7l2-2" fill="none" stroke="#3f8fd9" stroke-width="3.4" stroke-linecap="round"/></svg>',
+  image: '<svg viewBox="0 0 48 48"><rect x="6" y="8" width="36" height="32" rx="4" fill="#eef6ee" stroke="#7bb87b" stroke-width="2"/><circle cx="16" cy="17" r="3.4" fill="#f4b942"/><path d="M8 36l10-11 7 7 5-5 10 9z" fill="#6db56d"/></svg>',
+  video: '<svg viewBox="0 0 48 48"><rect x="6" y="10" width="36" height="28" rx="4" fill="#2b2f3a"/><path d="M21 18l12 6-12 6z" fill="#fff"/></svg>',
+  audio: '<svg viewBox="0 0 48 48"><rect x="6" y="8" width="36" height="32" rx="4" fill="#f3eafd" stroke="#a98fe0" stroke-width="2"/><path d="M29 14v14.3a5 5 0 1 1-3-4.6V17l11-2.4v3.6z" fill="#8a63d2"/></svg>',
+  archive: '<svg viewBox="0 0 48 48"><rect x="10" y="6" width="28" height="36" rx="3" fill="#fdf3e3" stroke="#d9a84e" stroke-width="2"/><rect x="21" y="6" width="6" height="36" fill="#d9a84e" opacity="0.45"/><rect x="21" y="20" width="6" height="8" fill="#b9822e"/></svg>',
+  pdf: '<svg viewBox="0 0 48 48"><path d="M12 4h17l9 9v29a3 3 0 0 1-3 3H12a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z" fill="#fdecec" stroke="#d66" stroke-width="2"/><path d="M29 4v9h9" fill="none" stroke="#d66" stroke-width="2"/><text x="24" y="34" font-size="10" font-weight="700" fill="#c0392b" text-anchor="middle">PDF</text></svg>',
+  doc: '<svg viewBox="0 0 48 48"><path d="M12 4h17l9 9v29a3 3 0 0 1-3 3H12a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z" fill="#fff" stroke="#9db8d9" stroke-width="2"/><path d="M29 4v9h9" fill="none" stroke="#9db8d9" stroke-width="2"/><path d="M16 22h16M16 28h16M16 34h10" stroke="#7aa3cf" stroke-width="2.4" stroke-linecap="round"/></svg>',
+  sheet: '<svg viewBox="0 0 48 48"><rect x="7" y="7" width="34" height="34" rx="3" fill="#eef7ee" stroke="#6db56d" stroke-width="2"/><path d="M7 18h34M7 29h34M18 7v34M30 7v34" stroke="#6db56d" stroke-width="1.8"/></svg>',
+  slides: '<svg viewBox="0 0 48 48"><rect x="6" y="8" width="36" height="26" rx="3" fill="#fdf1e7" stroke="#e08a4e" stroke-width="2"/><path d="M24 34v5M15 43l9-4 9 4" stroke="#e08a4e" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M14 26l7-6 5 4 8-7" stroke="#e08a4e" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>',
+  package: '<svg viewBox="0 0 48 48"><path d="M24 5l17 8v22l-17 8-17-8V13z" fill="#e8dcc8" stroke="#b99b5f" stroke-width="2"/><path d="M7 13l17 8 17-8M24 21v22" fill="none" stroke="#b99b5f" stroke-width="2"/></svg>',
+  code: '<svg viewBox="0 0 48 48"><rect x="6" y="9" width="36" height="30" rx="4" fill="#23262e"/><path d="M18 19l-6 5 6 5M30 19l6 5-6 5" fill="none" stroke="#7ee0a3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  file: '<svg viewBox="0 0 48 48"><path d="M12 4h17l9 9v29a3 3 0 0 1-3 3H12a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z" fill="#fff" stroke="#b9c2cf" stroke-width="2"/><path d="M29 4v9h9" fill="none" stroke="#b9c2cf" stroke-width="2"/></svg>',
+};
+function iconKindFor(entry) {
+  if (entry.type === 'dir') return 'folder';
+  if (entry.type === 'link') return 'link';
+  const ext = (entry.name.split('.').pop() || '').toLowerCase();
+  if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'bmp', 'svg', 'tiff'].includes(ext)) return 'image';
+  if (['mp4', 'mov', 'mkv', 'avi', 'webm', 'm4v'].includes(ext)) return 'video';
+  if (['mp3', 'm4a', 'wav', 'flac', 'aac', 'ogg'].includes(ext)) return 'audio';
+  if (['zip', 'rar', '7z', 'tar', 'gz', 'bz2', 'xz'].includes(ext)) return 'archive';
+  if (ext === 'pdf') return 'pdf';
+  if (['xls', 'xlsx', 'csv', 'numbers'].includes(ext)) return 'sheet';
+  if (['ppt', 'pptx', 'key'].includes(ext)) return 'slides';
+  if (['apk', 'app', 'dmg', 'pkg', 'exe'].includes(ext)) return 'package';
+  if (['js', 'ts', 'json', 'html', 'css', 'py', 'sh', 'xml', 'yml', 'yaml'].includes(ext)) return 'code';
+  if (['doc', 'docx', 'txt', 'md', 'rtf', 'pages'].includes(ext)) return 'doc';
+  return 'file';
+}
 function iconFor(entry) {
-  if (entry.type === 'dir') return '📁';
-  if (entry.type === 'link') return '🔗';
-  if (entry.type === 'file') return '📄';
-  return '▫️';
+  return `<span class="svg-icon small">${SVG_ICONS[iconKindFor(entry)]}</span>`;
 }
 function bigIconFor(entry) {
-  if (entry.type === 'dir') return '📁';
-  if (entry.type === 'link') return '🔗';
-  const ext = (entry.name.split('.').pop() || '').toLowerCase();
-  if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'bmp', 'svg', 'tiff'].includes(ext)) return '🖼️';
-  if (['mp4', 'mov', 'mkv', 'avi', 'webm', 'm4v'].includes(ext)) return '🎬';
-  if (['mp3', 'm4a', 'wav', 'flac', 'aac', 'ogg'].includes(ext)) return '🎵';
-  if (['zip', 'rar', '7z', 'tar', 'gz', 'bz2', 'xz'].includes(ext)) return '🗜️';
-  if (ext === 'pdf') return '📕';
-  if (['doc', 'docx', 'txt', 'md', 'rtf', 'pages'].includes(ext)) return '📄';
-  if (['xls', 'xlsx', 'csv', 'numbers'].includes(ext)) return '📊';
-  if (['ppt', 'pptx', 'key'].includes(ext)) return '📽️';
-  if (['apk', 'app', 'dmg', 'pkg', 'exe'].includes(ext)) return '📦';
-  if (['js', 'ts', 'json', 'html', 'css', 'py', 'sh', 'xml', 'yml', 'yaml'].includes(ext)) return '🧩';
-  return '📄';
+  return `<span class="svg-icon big">${SVG_ICONS[iconKindFor(entry)]}</span>`;
 }
 function remoteJoin(dir, name) {
   if (!dir || dir === '/') return '/' + name;
@@ -286,12 +301,21 @@ function renderPane(side) {
       if (!pane.selected.has(entry.name)) {
         pane.selected = new Set([entry.name]);
         pane.anchor = idx;
-        renderPane(side);
+        // Update selection classes in place: a full re-render here would
+        // destroy the drag source node and Chromium cancels the drag.
+        const container = state.viewMode === 'grid' ? grid : body;
+        [...container.children].forEach((child, i) => {
+          child.classList.toggle('selected', pane.selected.has(pane.entries[i].name));
+        });
+        foot.textContent = t('itemsCount', pane.entries.length, pane.selected.size);
+        updateButtons();
       }
       dragPayload = { side, names: [...pane.selected] };
       ev.dataTransfer.effectAllowed = 'copy';
       ev.dataTransfer.setData('text/plain', entry.name);
+      el.classList.add('dragging');
     });
+    el.addEventListener('dragend', () => el.classList.remove('dragging'));
   };
 
   pane.entries.forEach((entry, idx) => {
@@ -364,11 +388,15 @@ function onRowDblClick(side, entry) {
 async function previewEntry(side, entry) {
   if (!entry || entry.type !== 'file') return;
   const pane = state[side];
-  const filePath = side === 'local'
-    ? localJoin(pane.dir, entry.name)
-    : remoteJoin(pane.dir, entry.name);
+  const join = side === 'local' ? localJoin : remoteJoin;
+  // Rotate the file list so the chosen file opens first and the arrow keys
+  // walk the rest of the folder in display order, like Finder Quick Look.
+  const files = pane.entries.filter((e) => e.type === 'file');
+  const start = Math.max(0, files.findIndex((e) => e.name === entry.name));
+  const rotated = files.slice(start).concat(files.slice(0, start));
+  const filePaths = rotated.map((e) => join(pane.dir, e.name));
   log(t('previewing', entry.name));
-  const r = await api.quickLook({ side, serial: state.serial, filePath });
+  const r = await api.quickLook({ side, serial: state.serial, filePaths });
   if (!r.ok) log(t('opFailed', r.error || ''), 'fail');
 }
 
@@ -669,9 +697,12 @@ document.querySelectorAll('th.sortable').forEach((th) => {
 function setupDrop(el, side) {
   el.addEventListener('dragover', (ev) => {
     ev.preventDefault();
+    ev.dataTransfer.dropEffect = 'copy';
     el.classList.add('dragover');
   });
-  el.addEventListener('dragleave', () => el.classList.remove('dragover'));
+  el.addEventListener('dragleave', (ev) => {
+    if (!el.contains(ev.relatedTarget)) el.classList.remove('dragover');
+  });
   el.addEventListener('drop', (ev) => {
     ev.preventDefault();
     el.classList.remove('dragover');

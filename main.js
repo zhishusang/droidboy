@@ -261,29 +261,41 @@ ipcMain.handle('adb:transfer', async (event, { direction, serial, items, destDir
 // IPC: Quick Look preview (macOS qlmanage). Remote files are pulled to a
 // temp cache first, then previewed locally.
 // ---------------------------------------------------------------------------
-function openQuickLook(filePath) {
+function openQuickLook(filePaths) {
   return new Promise((resolve) => {
-    const child = spawn('/usr/bin/qlmanage', ['-p', filePath], { stdio: 'ignore' });
+    // Multiple files let Quick Look's arrow keys walk the folder, like Finder.
+    const child = spawn('/usr/bin/qlmanage', ['-p', ...filePaths], { stdio: 'ignore' });
     child.on('error', (err) => resolve({ ok: false, error: String(err.message || err) }));
     child.on('spawn', () => resolve({ ok: true }));
   });
 }
 
-ipcMain.handle('ql:preview', async (_e, { side, serial, filePath }) => {
+ipcMain.handle('ql:preview', async (_e, { side, serial, filePaths }) => {
   try {
+    const paths = Array.isArray(filePaths) ? filePaths : [filePaths];
     if (side === 'local') {
-      if (!fs.existsSync(filePath)) return { ok: false, error: 'file not found' };
-      return openQuickLook(filePath);
+      const existing = paths.filter((p) => fs.existsSync(p));
+      if (existing.length === 0) return { ok: false, error: 'file not found' };
+      return openQuickLook(existing);
     }
     const cacheDir = path.join(os.tmpdir(), 'droidboy-preview');
     await fsp.mkdir(cacheDir, { recursive: true });
-    const name = adb.baseName(filePath);
-    const localPath = path.join(cacheDir, name);
-    const r = await runAdb(adb.pullArgs(serial, filePath, cacheDir), { timeoutMs: 120000 });
-    if (!r.ok || !fs.existsSync(localPath)) {
-      return { ok: false, error: r.output.trim().split(/\r?\n/).slice(-2).join(' ') || 'pull failed' };
+    const localPaths = [];
+    // Pull the chosen file plus its folder neighbours so arrows can browse;
+    // cap the batch so a huge folder doesn't stall the first preview.
+    for (const remotePath of paths.slice(0, 40)) {
+      const name = adb.baseName(remotePath);
+      const localPath = path.join(cacheDir, name);
+      if (!fs.existsSync(localPath)) {
+        const r = await runAdb(adb.pullArgs(serial, remotePath, cacheDir), { timeoutMs: 120000 });
+        if (!r.ok && localPaths.length === 0) {
+          return { ok: false, error: r.output.trim().split(/\r?\n/).slice(-2).join(' ') || 'pull failed' };
+        }
+      }
+      if (fs.existsSync(localPath)) localPaths.push(localPath);
     }
-    return openQuickLook(localPath);
+    if (localPaths.length === 0) return { ok: false, error: 'pull failed' };
+    return openQuickLook(localPaths);
   } catch (err) {
     return { ok: false, error: String(err.message || err) };
   }
