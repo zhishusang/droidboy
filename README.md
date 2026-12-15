@@ -58,11 +58,20 @@ are for features and bugs. If you dislike the name, fork and rename freely
 
 ## Install
 
-1. Download `DroidBoy-v1-mac-arm64.zip` and unzip it.
+1. Download `DroidBoy-v1.0.1-mac-arm64.zip` from Releases and unzip it.
 2. Drag **DroidBoy.app** to your Applications folder.
-3. The app is not code-signed (open-source build), so on first launch
-   right-click the app → **Open** → **Open**. If macOS still refuses, run:
-   `xattr -dr com.apple.quarantine /Applications/DroidBoy.app`
+3. First launch: right-click the app → **Open** → **Open**.
+   DroidBoy is ad-hoc signed (no paid Apple Developer ID), so macOS asks
+   once. If you instead see a dialog saying the app "is damaged", that is
+   macOS quarantine being dramatic about unsigned downloads — remove the
+   quarantine flag and open again:
+
+   ```
+   xattr -dr com.apple.quarantine /Applications/DroidBoy.app
+   ```
+
+   The full source is in this repo; you can also build it yourself
+   (`npm ci && npm run dist`) and skip the download entirely.
 
 ## Usage
 
