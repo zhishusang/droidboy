@@ -10,10 +10,12 @@ const I18N = {
     device: '设备', refresh: '刷新', settings: '设置',
     upload: '上传到手机 →', download: '← 下载到 Mac',
     newFolder: '新建文件夹', rename: '重命名', delete: '删除',
-    hint: '提示：可把访达里的文件直接拖到右侧手机栏上传；双击文件夹进入。',
+    hint: '提示：拖文件到右侧上传；双击文件夹进入；选中文件按空格快速预览。',
     localTitle: 'Mac 本地', remoteTitle: 'Android 手机',
     go: '前往', pickFolder: '选择…',
     colName: '名称', colSize: '大小', colDate: '修改时间',
+    viewList: '列表', viewGrid: '图标',
+    previewing: (name) => `预览 ${name}（空格键快速查看）`,
     transferTitle: '传输',
     noDevice: '未检测到设备',
     deviceReady: (m, s) => `已连接：${m || s}`,
@@ -55,9 +57,11 @@ const I18N = {
     device: 'Device', refresh: 'Refresh', settings: 'Settings',
     upload: 'Upload to phone →', download: '← Download to Mac',
     newFolder: 'New Folder', rename: 'Rename', delete: 'Delete',
-    hint: 'Tip: drag files from Finder onto the phone pane to upload. Double-click a folder to open it.',
+    hint: 'Tip: drag files onto the phone pane to upload. Double-click a folder to open it. Press Space to preview a file.',
     localTitle: 'Mac (local)', remoteTitle: 'Android phone',
     go: 'Go', pickFolder: 'Choose…',
+    viewList: 'List', viewGrid: 'Icons',
+    previewing: (name) => `Previewing ${name} (Space = Quick Look)`,
     colName: 'Name', colSize: 'Size', colDate: 'Modified',
     transferTitle: 'Transfers',
     noDevice: 'No device detected',
@@ -110,6 +114,7 @@ const state = {
   devices: [],
   serial: null,
   activePane: 'local',
+  viewMode: localStorage.getItem('droidboy-view') === 'grid' ? 'grid' : 'list',
   transferring: false,
   local: { dir: '', entries: [], selected: new Set(), sortKey: 'name', sortDir: 1, anchor: -1, error: '' },
   remote: { dir: '/sdcard', entries: [], selected: new Set(), sortKey: 'name', sortDir: 1, anchor: -1, error: '' },
@@ -119,6 +124,8 @@ const $ = (id) => document.getElementById(id);
 const els = {
   deviceSelect: $('deviceSelect'), deviceStatus: $('deviceStatus'), banner: $('deviceBanner'),
   localBody: $('localBody'), remoteBody: $('remoteBody'),
+  localGrid: $('localGrid'), remoteGrid: $('remoteGrid'),
+  localTable: $('localTable'), remoteTable: $('remoteTable'),
   localPath: $('localPath'), remotePath: $('remotePath'),
   localFoot: $('localFoot'), remoteFoot: $('remoteFoot'),
   localEmpty: $('localEmpty'), remoteEmpty: $('remoteEmpty'),
@@ -152,6 +159,22 @@ function iconFor(entry) {
   if (entry.type === 'link') return '🔗';
   if (entry.type === 'file') return '📄';
   return '▫️';
+}
+function bigIconFor(entry) {
+  if (entry.type === 'dir') return '📁';
+  if (entry.type === 'link') return '🔗';
+  const ext = (entry.name.split('.').pop() || '').toLowerCase();
+  if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'bmp', 'svg', 'tiff'].includes(ext)) return '🖼️';
+  if (['mp4', 'mov', 'mkv', 'avi', 'webm', 'm4v'].includes(ext)) return '🎬';
+  if (['mp3', 'm4a', 'wav', 'flac', 'aac', 'ogg'].includes(ext)) return '🎵';
+  if (['zip', 'rar', '7z', 'tar', 'gz', 'bz2', 'xz'].includes(ext)) return '🗜️';
+  if (ext === 'pdf') return '📕';
+  if (['doc', 'docx', 'txt', 'md', 'rtf', 'pages'].includes(ext)) return '📄';
+  if (['xls', 'xlsx', 'csv', 'numbers'].includes(ext)) return '📊';
+  if (['ppt', 'pptx', 'key'].includes(ext)) return '📽️';
+  if (['apk', 'app', 'dmg', 'pkg', 'exe'].includes(ext)) return '📦';
+  if (['js', 'ts', 'json', 'html', 'css', 'py', 'sh', 'xml', 'yml', 'yaml'].includes(ext)) return '🧩';
+  return '📄';
 }
 function remoteJoin(dir, name) {
   if (!dir || dir === '/') return '/' + name;
@@ -249,19 +272,17 @@ function renderPane(side) {
     empty.classList.add('hidden');
   }
 
-  pane.entries.forEach((entry, idx) => {
-    const tr = document.createElement('tr');
-    if (pane.selected.has(entry.name)) tr.className = 'selected';
-    tr.draggable = true;
-    const linkNote = entry.type === 'link' && entry.linkTarget
-      ? ` <span class="link-target">→ ${escapeHtml(entry.linkTarget)}</span>` : '';
-    tr.innerHTML =
-      `<td><span class="file-icon">${iconFor(entry)}</span><span class="file-name">${escapeHtml(entry.name)}</span>${linkNote}</td>` +
-      `<td class="num">${entry.type === 'dir' ? '—' : formatSize(entry.size)}</td>` +
-      `<td>${formatDate(entry.mtime)}</td>`;
-    tr.addEventListener('click', (ev) => onRowClick(side, idx, ev));
-    tr.addEventListener('dblclick', () => onRowDblClick(side, entry));
-    tr.addEventListener('dragstart', (ev) => {
+  const grid = side === 'local' ? els.localGrid : els.remoteGrid;
+  const table = side === 'local' ? els.localTable : els.remoteTable;
+  const gridMode = state.viewMode === 'grid';
+  table.classList.toggle('hidden', gridMode);
+  grid.classList.toggle('hidden', !gridMode);
+  grid.innerHTML = '';
+
+  const attach = (el, entry, idx) => {
+    el.addEventListener('click', (ev) => onRowClick(side, idx, ev));
+    el.addEventListener('dblclick', () => onRowDblClick(side, entry));
+    el.addEventListener('dragstart', (ev) => {
       if (!pane.selected.has(entry.name)) {
         pane.selected = new Set([entry.name]);
         pane.anchor = idx;
@@ -271,6 +292,33 @@ function renderPane(side) {
       ev.dataTransfer.effectAllowed = 'copy';
       ev.dataTransfer.setData('text/plain', entry.name);
     });
+  };
+
+  pane.entries.forEach((entry, idx) => {
+    if (gridMode) {
+      const card = document.createElement('div');
+      card.className = 'grid-card' + (pane.selected.has(entry.name) ? ' selected' : '');
+      card.draggable = true;
+      card.title = entry.name;
+      const meta = entry.type === 'dir' ? formatDate(entry.mtime) : formatSize(entry.size);
+      card.innerHTML =
+        `<div class="grid-icon">${bigIconFor(entry)}</div>` +
+        `<div class="grid-name">${escapeHtml(entry.name)}</div>` +
+        `<div class="grid-meta">${meta}</div>`;
+      attach(card, entry, idx);
+      grid.appendChild(card);
+      return;
+    }
+    const tr = document.createElement('tr');
+    if (pane.selected.has(entry.name)) tr.className = 'selected';
+    tr.draggable = true;
+    const linkNote = entry.type === 'link' && entry.linkTarget
+      ? ` <span class="link-target">→ ${escapeHtml(entry.linkTarget)}</span>` : '';
+    tr.innerHTML =
+      `<td><span class="file-icon">${iconFor(entry)}</span><span class="file-name">${escapeHtml(entry.name)}</span>${linkNote}</td>` +
+      `<td class="num">${entry.type === 'dir' ? '—' : formatSize(entry.size)}</td>` +
+      `<td>${formatDate(entry.mtime)}</td>`;
+    attach(tr, entry, idx);
     body.appendChild(tr);
   });
 
@@ -305,10 +353,37 @@ function onRowClick(side, idx, ev) {
 
 function onRowDblClick(side, entry) {
   const pane = state[side];
-  if (entry.type !== 'dir' && entry.type !== 'link') return;
-  if (side === 'local') loadLocal(localJoin(pane.dir, entry.name));
-  else loadRemote(remoteJoin(pane.dir, entry.name));
+  if (entry.type === 'dir' || entry.type === 'link') {
+    if (side === 'local') loadLocal(localJoin(pane.dir, entry.name));
+    else loadRemote(remoteJoin(pane.dir, entry.name));
+    return;
+  }
+  previewEntry(side, entry);
 }
+
+async function previewEntry(side, entry) {
+  if (!entry || entry.type !== 'file') return;
+  const pane = state[side];
+  const filePath = side === 'local'
+    ? localJoin(pane.dir, entry.name)
+    : remoteJoin(pane.dir, entry.name);
+  log(t('previewing', entry.name));
+  const r = await api.quickLook({ side, serial: state.serial, filePath });
+  if (!r.ok) log(t('opFailed', r.error || ''), 'fail');
+}
+
+document.addEventListener('keydown', (ev) => {
+  if (ev.code !== 'Space' || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  const tag = (ev.target && ev.target.tagName) || '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (!els.modalOverlay.classList.contains('hidden')) return;
+  const side = state.activePane;
+  const pane = state[side];
+  const entry = pane.entries.find((e) => pane.selected.has(e.name) && e.type === 'file');
+  if (!entry) return;
+  ev.preventDefault();
+  previewEntry(side, entry);
+});
 
 // ---------------------------------------------------------------------------
 // Loading
@@ -642,6 +717,21 @@ function applyLang() {
   renderPane('remote');
   refreshDevices();
 }
+function syncViewToggle() {
+  $('viewList').classList.toggle('active', state.viewMode === 'list');
+  $('viewGrid').classList.toggle('active', state.viewMode === 'grid');
+}
+function setViewMode(mode) {
+  state.viewMode = mode;
+  localStorage.setItem('droidboy-view', mode);
+  syncViewToggle();
+  renderPane('local');
+  renderPane('remote');
+}
+$('viewList').addEventListener('click', () => setViewMode('list'));
+$('viewGrid').addEventListener('click', () => setViewMode('grid'));
+syncViewToggle();
+
 $('langToggle').addEventListener('click', async () => {
   lang = lang === 'zh' ? 'en' : 'zh';
   await api.setSettings({ lang });

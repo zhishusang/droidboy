@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('droidboy', {
   renameRemote: (serial, from, to) => ipcRenderer.invoke('adb:renameRemote', serial, from, to),
   renameLocal: (from, to) => ipcRenderer.invoke('fs:renameLocal', from, to),
   transfer: (opts) => ipcRenderer.invoke('adb:transfer', opts),
+  quickLook: (opts) => ipcRenderer.invoke('ql:preview', opts),
   onTransferProgress: (cb) => ipcRenderer.on('transfer:progress', (_e, payload) => cb(payload)),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),

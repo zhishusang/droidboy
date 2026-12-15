@@ -258,6 +258,38 @@ ipcMain.handle('adb:transfer', async (event, { direction, serial, items, destDir
 });
 
 // ---------------------------------------------------------------------------
+// IPC: Quick Look preview (macOS qlmanage). Remote files are pulled to a
+// temp cache first, then previewed locally.
+// ---------------------------------------------------------------------------
+function openQuickLook(filePath) {
+  return new Promise((resolve) => {
+    const child = spawn('/usr/bin/qlmanage', ['-p', filePath], { stdio: 'ignore' });
+    child.on('error', (err) => resolve({ ok: false, error: String(err.message || err) }));
+    child.on('spawn', () => resolve({ ok: true }));
+  });
+}
+
+ipcMain.handle('ql:preview', async (_e, { side, serial, filePath }) => {
+  try {
+    if (side === 'local') {
+      if (!fs.existsSync(filePath)) return { ok: false, error: 'file not found' };
+      return openQuickLook(filePath);
+    }
+    const cacheDir = path.join(os.tmpdir(), 'droidboy-preview');
+    await fsp.mkdir(cacheDir, { recursive: true });
+    const name = adb.baseName(filePath);
+    const localPath = path.join(cacheDir, name);
+    const r = await runAdb(adb.pullArgs(serial, filePath, cacheDir), { timeoutMs: 120000 });
+    if (!r.ok || !fs.existsSync(localPath)) {
+      return { ok: false, error: r.output.trim().split(/\r?\n/).slice(-2).join(' ') || 'pull failed' };
+    }
+    return openQuickLook(localPath);
+  } catch (err) {
+    return { ok: false, error: String(err.message || err) };
+  }
+});
+
+// ---------------------------------------------------------------------------
 // IPC: settings & dialogs
 // ---------------------------------------------------------------------------
 ipcMain.handle('settings:get', async () => ({

@@ -49,6 +49,6 @@
     "fetch-adb": "bash scripts/fetch-adb.sh",
     "predist": "bash scripts/fetch-adb.sh"
   },
-  "version": "1.0.1",
+  "version": "1.0.3",
   "productName": "DroidBoy"
 }

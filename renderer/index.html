@@ -9,7 +9,7 @@
 <body>
 <header class="topbar">
   <div class="brand">
-    <span class="logo">⇄</span>
+    <img class="logo" src="mascot.png" alt="DroidBoy">
     <div>
       <div class="app-name">DroidBoy</div>
       <div class="app-sub" data-i18n="subtitle">Mac ⇄ Android 文件传输（ADB）</div>
@@ -36,6 +36,11 @@
   <button id="btnNewFolder" class="btn" data-i18n="newFolder">新建文件夹</button>
   <button id="btnRename" class="btn" data-i18n="rename">重命名</button>
   <button id="btnDelete" class="btn danger" data-i18n="delete">删除</button>
+  <span class="sep"></span>
+  <div class="view-toggle" role="group">
+    <button id="viewList" class="btn small" data-i18n="viewList">列表</button>
+    <button id="viewGrid" class="btn small" data-i18n="viewGrid">图标</button>
+  </div>
   <span class="hint" data-i18n="hint">提示：可把访达里的文件直接拖到右侧手机栏上传；双击文件夹进入。</span>
 </div>
 
@@ -49,7 +54,8 @@
       <button class="btn small" id="localPick" data-i18n="pickFolder">选择…</button>
     </div>
     <div class="table-wrap" id="localDrop">
-      <table class="files">
+      <div class="grid-wrap hidden" id="localGrid"></div>
+      <table class="files" id="localTable">
         <thead><tr>
           <th data-sort="name" class="sortable"><span data-i18n="colName">名称</span><span class="arrow"></span></th>
           <th data-sort="size" class="sortable num"><span data-i18n="colSize">大小</span><span class="arrow"></span></th>
@@ -71,7 +77,8 @@
       <button class="btn small" id="remoteHome">/sdcard</button>
     </div>
     <div class="table-wrap" id="remoteDrop">
-      <table class="files">
+      <div class="grid-wrap hidden" id="remoteGrid"></div>
+      <table class="files" id="remoteTable">
         <thead><tr>
           <th data-sort="name" class="sortable"><span data-i18n="colName">名称</span><span class="arrow"></span></th>
           <th data-sort="size" class="sortable num"><span data-i18n="colSize">大小</span><span class="arrow"></span></th>
