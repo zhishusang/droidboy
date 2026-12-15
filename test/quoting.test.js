@@ -2,7 +2,7 @@
 const assert = require('node:assert');
 const {
   shQuote, remoteJoin, remoteParent, baseName,
-  listRemoteArgs, mkdirRemoteArgs, deleteRemoteArgs, renameRemoteArgs,
+  listRemoteArgs, mkdirRemoteArgs, deleteRemoteArgs, renameRemoteArgs, moveRemoteArgs,
   pushArgs, pullArgs,
 } = require('../lib/adb');
 
@@ -68,6 +68,10 @@ check('mkdir/delete/rename quote every path', () => {
   assert.deepStrictEqual(
     renameRemoteArgs('S', '/sdcard/old name.txt', '/sdcard/new name.txt'),
     ['-s', 'S', 'shell', "mv -- '/sdcard/old name.txt' '/sdcard/new name.txt'"]
+  );
+  assert.deepStrictEqual(
+    moveRemoteArgs('S', ['/sdcard/a b.jpg', '/sdcard/c.jpg'], '/sdcard/DCIM'),
+    ['-s', 'S', 'shell', "mv -- '/sdcard/a b.jpg' '/sdcard/c.jpg' '/sdcard/DCIM/'"]
   );
 });
 

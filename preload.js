@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld('droidboy', {
   deleteLocal: (paths) => ipcRenderer.invoke('fs:deleteLocal', paths),
   renameRemote: (serial, from, to) => ipcRenderer.invoke('adb:renameRemote', serial, from, to),
   renameLocal: (from, to) => ipcRenderer.invoke('fs:renameLocal', from, to),
+  moveLocal: (paths, destDir) => ipcRenderer.invoke('fs:moveLocal', paths, destDir),
+  moveRemote: (serial, paths, destDir) => ipcRenderer.invoke('adb:moveRemote', serial, paths, destDir),
   transfer: (opts) => ipcRenderer.invoke('adb:transfer', opts),
   quickLook: (opts) => ipcRenderer.invoke('ql:preview', opts),
   onTransferProgress: (cb) => ipcRenderer.on('transfer:progress', (_e, payload) => cb(payload)),

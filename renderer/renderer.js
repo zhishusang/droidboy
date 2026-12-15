@@ -16,6 +16,7 @@ const I18N = {
     colName: '名称', colSize: '大小', colDate: '修改时间',
     viewList: '列表', viewGrid: '图标',
     previewing: (name) => `预览 ${name}（空格键快速查看）`,
+    movedInto: (n, folder) => `✓ 已把 ${n} 项移入「${folder}」`,
     transferTitle: '传输',
     noDevice: '未检测到设备',
     deviceReady: (m, s) => `已连接：${m || s}`,
@@ -62,6 +63,7 @@ const I18N = {
     go: 'Go', pickFolder: 'Choose…',
     viewList: 'List', viewGrid: 'Icons',
     previewing: (name) => `Previewing ${name} (Space = Quick Look)`,
+    movedInto: (n, folder) => `✓ Moved ${n} item(s) into "${folder}"`,
     colName: 'Name', colSize: 'Size', colDate: 'Modified',
     transferTitle: 'Transfers',
     noDevice: 'No device detected',
@@ -316,7 +318,61 @@ function renderPane(side) {
       el.classList.add('dragging');
     });
     el.addEventListener('dragend', () => el.classList.remove('dragging'));
+    if (entry.type === 'dir' || entry.type === 'link') {
+      const destDir = (side === 'local' ? localJoin : remoteJoin)(pane.dir, entry.name);
+      el.addEventListener('dragover', (ev) => {
+        if (dragPayload && dragPayload.side === side && dragPayload.names.includes(entry.name)) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.dataTransfer.dropEffect = dragPayload && dragPayload.side === side ? 'move' : 'copy';
+        el.classList.add('drop-target');
+      });
+      el.addEventListener('dragleave', (ev) => {
+        if (!el.contains(ev.relatedTarget)) el.classList.remove('drop-target');
+      });
+      el.addEventListener('drop', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        el.classList.remove('drop-target');
+        if (state.transferring) return;
+        if (ev.dataTransfer.files && ev.dataTransfer.files.length) {
+          if (side !== 'remote') return;
+          const paths = [...ev.dataTransfer.files].map((f) => api.getPathForFile(f)).filter(Boolean);
+          if (paths.length) startTransfer('push', paths, destDir);
+          return;
+        }
+        if (!dragPayload) return;
+        if (dragPayload.side === side) {
+          const names = dragPayload.names.filter((n) => n !== entry.name);
+          if (names.length) moveWithinPane(side, names, destDir);
+        } else {
+          const paths = dragPayload.names.map((name) =>
+            dragPayload.side === 'local'
+              ? localJoin(state.local.dir, name)
+              : remoteJoin(state.remote.dir, name));
+          startTransfer(dragPayload.side === 'local' ? 'push' : 'pull', paths, destDir);
+        }
+        dragPayload = null;
+      });
+    }
   };
+
+  async function moveWithinPane(side, names, destDir) {
+    const pane = state[side];
+    const join = side === 'local' ? localJoin : remoteJoin;
+    const paths = names.map((n) => join(pane.dir, n));
+    const r = side === 'local'
+      ? await api.moveLocal(paths, destDir)
+      : await api.moveRemote(state.serial, paths, destDir);
+    if (r.ok) {
+      log(t('movedInto', names.length, baseName(destDir)), 'ok');
+      pane.selected = new Set();
+      if (side === 'local') await loadLocal(pane.dir);
+      else await loadRemote(pane.dir);
+    } else {
+      log(t('opFailed', r.error || ''), 'fail');
+    }
+  }
 
   pane.entries.forEach((entry, idx) => {
     if (gridMode) {
@@ -400,17 +456,77 @@ async function previewEntry(side, entry) {
   if (!r.ok) log(t('opFailed', r.error || ''), 'fail');
 }
 
+function gridColumns(side) {
+  const grid = side === 'local' ? els.localGrid : els.remoteGrid;
+  const cards = [...grid.children];
+  if (cards.length < 2) return 1;
+  const top = cards[0].offsetTop;
+  let cols = 0;
+  for (const c of cards) {
+    if (c.offsetTop !== top) break;
+    cols += 1;
+  }
+  return Math.max(1, cols);
+}
+
+function moveSelection(side, delta, extend) {
+  const pane = state[side];
+  if (!pane.entries.length) return;
+  const current = pane.entries.findIndex((e) => pane.selected.has(e.name));
+  const anchor = pane.anchor >= 0 ? pane.anchor : Math.max(0, current);
+  const base = current === -1 ? 0 : current;
+  const next = Math.min(pane.entries.length - 1, Math.max(0, base + delta));
+  if (extend) {
+    const [a, b] = [Math.min(anchor, next), Math.max(anchor, next)];
+    pane.selected = new Set(pane.entries.slice(a, b + 1).map((e) => e.name));
+  } else {
+    pane.selected = new Set([pane.entries[next].name]);
+    pane.anchor = next;
+  }
+  renderPane(side);
+  const container = state.viewMode === 'grid'
+    ? (side === 'local' ? els.localGrid : els.remoteGrid)
+    : (side === 'local' ? els.localBody : els.remoteBody);
+  const el = container.children[next];
+  if (el) el.scrollIntoView({ block: 'nearest' });
+}
+
 document.addEventListener('keydown', (ev) => {
-  if (ev.code !== 'Space' || ev.metaKey || ev.ctrlKey || ev.altKey) return;
   const tag = (ev.target && ev.target.tagName) || '';
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
   if (!els.modalOverlay.classList.contains('hidden')) return;
   const side = state.activePane;
   const pane = state[side];
-  const entry = pane.entries.find((e) => pane.selected.has(e.name) && e.type === 'file');
-  if (!entry) return;
-  ev.preventDefault();
-  previewEntry(side, entry);
+
+  if ((ev.metaKey || ev.ctrlKey) && ev.code === 'KeyA') {
+    ev.preventDefault();
+    pane.selected = new Set(pane.entries.map((e) => e.name));
+    renderPane(side);
+    return;
+  }
+  if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+
+  if (ev.code === 'Space') {
+    const entry = pane.entries.find((e) => pane.selected.has(e.name) && e.type === 'file');
+    if (!entry) return;
+    ev.preventDefault();
+    previewEntry(side, entry);
+    return;
+  }
+  if (ev.code === 'Enter') {
+    const entry = pane.entries.find((e) => pane.selected.has(e.name));
+    if (!entry) return;
+    ev.preventDefault();
+    onRowDblClick(side, entry);
+    return;
+  }
+  const cols = state.viewMode === 'grid' ? gridColumns(side) : 1;
+  const deltas = { ArrowDown: cols, ArrowUp: -cols, ArrowRight: 1, ArrowLeft: -1 };
+  if (ev.code in deltas) {
+    if (state.viewMode !== 'grid' && (ev.code === 'ArrowLeft' || ev.code === 'ArrowRight')) return;
+    ev.preventDefault();
+    moveSelection(side, deltas[ev.code], ev.shiftKey);
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -513,11 +629,17 @@ function updateButtons() {
 // ---------------------------------------------------------------------------
 let dragPayload = null;
 
-async function startTransfer(direction, sourcePaths) {
+async function startTransfer(direction, sourcePaths, destDirOverride) {
   if (!state.serial) { log(t('needDevice'), 'fail'); return; }
   if (!sourcePaths.length) return;
   const destPane = direction === 'push' ? state.remote : state.local;
-  const destNames = new Set(destPane.entries.map((e) => e.name));
+  let destNames = new Set(destPane.entries.map((e) => e.name));
+  if (destDirOverride) {
+    const listed = direction === 'push'
+      ? await api.listRemote(state.serial, destDirOverride)
+      : await api.listLocal(destDirOverride);
+    destNames = new Set((listed.entries || []).map((e) => e.name));
+  }
   let items = sourcePaths.slice();
   const collisions = items.filter((p) => destNames.has(baseName(p)));
   if (collisions.length) {
@@ -540,7 +662,7 @@ async function startTransfer(direction, sourcePaths) {
   state.transferring = true;
   updateButtons();
   els.progressBar.classList.add('indeterminate');
-  const destDir = direction === 'push' ? state.remote.dir : state.local.dir;
+  const destDir = destDirOverride || (direction === 'push' ? state.remote.dir : state.local.dir);
   const res = await api.transfer({ direction, serial: state.serial, items, destDir });
   state.transferring = false;
   els.progressBar.classList.remove('indeterminate');

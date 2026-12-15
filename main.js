@@ -214,6 +214,23 @@ ipcMain.handle('fs:renameLocal', async (_e, from, to) => {
   }
 });
 
+ipcMain.handle('fs:moveLocal', async (_e, paths, destDir) => {
+  const errors = [];
+  for (const p of paths) {
+    try {
+      await fsp.rename(p, path.join(destDir, path.basename(p)));
+    } catch (err) {
+      errors.push(path.basename(p) + ': ' + String(err.message || err));
+    }
+  }
+  return { ok: errors.length === 0, error: errors.join('\n') };
+});
+
+ipcMain.handle('adb:moveRemote', async (_e, serial, paths, destDir) => {
+  const r = await runAdb(adb.moveRemoteArgs(serial, paths, destDir));
+  return { ok: r.ok, error: r.ok ? '' : (r.stderr || r.stdout).trim() };
+});
+
 // ---------------------------------------------------------------------------
 // IPC: transfers (streamed progress events)
 // ---------------------------------------------------------------------------
