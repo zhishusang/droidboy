@@ -313,7 +313,10 @@ function renderPane(side) {
         updateButtons();
       }
       dragPayload = { side, names: [...pane.selected] };
-      ev.dataTransfer.effectAllowed = 'copy';
+      // Must allow 'move' too: folder targets set dropEffect='move' for
+      // same-pane drags, and Chromium silently cancels a drop whose
+      // dropEffect is outside effectAllowed.
+      ev.dataTransfer.effectAllowed = 'copyMove';
       ev.dataTransfer.setData('text/plain', entry.name);
       el.classList.add('dragging');
     });
