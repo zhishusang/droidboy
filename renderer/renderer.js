@@ -1,0 +1,698 @@
+'use strict';
+const api = window.droidboy;
+
+// ---------------------------------------------------------------------------
+// i18n
+// ---------------------------------------------------------------------------
+const I18N = {
+  zh: {
+    subtitle: 'Mac ⇄ Android 文件传输（ADB）',
+    device: '设备', refresh: '刷新', settings: '设置',
+    upload: '上传到手机 →', download: '← 下载到 Mac',
+    newFolder: '新建文件夹', rename: '重命名', delete: '删除',
+    hint: '提示：可把访达里的文件直接拖到右侧手机栏上传；双击文件夹进入。',
+    localTitle: 'Mac 本地', remoteTitle: 'Android 手机',
+    go: '前往', pickFolder: '选择…',
+    colName: '名称', colSize: '大小', colDate: '修改时间',
+    transferTitle: '传输',
+    noDevice: '未检测到设备',
+    deviceReady: (m, s) => `已连接：${m || s}`,
+    bannerNone: '<b>没有检测到安卓设备。</b>请用数据线连接手机，并在手机上开启「USB 调试」：设置 → 关于手机 → 连点「版本号」7 次开启开发者选项 → 开发者选项 → 打开「USB 调试」。然后点「刷新」。',
+    bannerUnauthorized: '<b>设备未授权。</b>请看手机屏幕，勾选「一律允许使用这台计算机进行调试」并点「允许」，然后点「刷新」。',
+    bannerOffline: '<b>设备离线。</b>请拔下数据线重新插上，解锁手机后点「刷新」。',
+    bannerAdbError: (e, p) => `<b>adb 运行失败。</b>${e}<br>当前 adb 路径：<span class="mono">${p}</span>，可在「设置」里更换。`,
+    emptyFolder: '（空文件夹）',
+    loadFailed: (e) => `读取失败：${e}`,
+    itemsCount: (n, sel) => `${n} 项${sel ? ` · 已选 ${sel} 项` : ''}`,
+    uploading: '上传', downloading: '下载',
+    transferOne: (verb, name, i, total, sec) => `${verb} ${name}（${i}/${total}）· ${sec}s`,
+    transferDone: (name, rate) => `✓ ${name} 完成${rate ? ' · ' + rate : ''}`,
+    transferFail: (name, err) => `✗ ${name} 失败：${err}`,
+    transferAllDone: (ok, total) => `传输结束：${ok}/${total} 成功`,
+    overwriteTitle: '目标已有同名文件',
+    overwriteBody: (list) => `以下文件在目标位置已存在。覆盖将替换同名文件（文件夹为合并覆盖）：<ul>${list}</ul>`,
+    overwrite: '覆盖', skipColliding: '跳过同名的', cancel: '取消',
+    deleteTitle: '确认删除',
+    deleteBody: (list) => `将永久删除以下内容（手机上删除不可恢复；Mac 上为直接删除，不进废纸篓）：<ul>${list}</ul>`,
+    confirmDelete: '删除',
+    newFolderTitle: '新建文件夹', folderName: '文件夹名称',
+    renameTitle: '重命名', newName: '新名称',
+    create: '创建', ok: '确定',
+    invalidName: '名称不能为空，且不能包含 /',
+    settingsTitle: '设置',
+    adbPathLabel: 'adb 路径（留空使用内置 adb）',
+    browse: '浏览…', useBundled: '恢复内置',
+    currentAdb: (p) => `当前生效：${p}`,
+    save: '保存',
+    opFailed: (e) => `操作失败：${e}`,
+    pickLocalFirst: '先在左侧选中要上传的文件',
+    pickRemoteFirst: '先在右侧选中要下载的文件',
+    pickOneFirst: '先选中一个文件或文件夹',
+    needDevice: '请先连接并授权一台安卓设备',
+  },
+  en: {
+    subtitle: 'Mac ⇄ Android file transfer (ADB)',
+    device: 'Device', refresh: 'Refresh', settings: 'Settings',
+    upload: 'Upload to phone →', download: '← Download to Mac',
+    newFolder: 'New Folder', rename: 'Rename', delete: 'Delete',
+    hint: 'Tip: drag files from Finder onto the phone pane to upload. Double-click a folder to open it.',
+    localTitle: 'Mac (local)', remoteTitle: 'Android phone',
+    go: 'Go', pickFolder: 'Choose…',
+    colName: 'Name', colSize: 'Size', colDate: 'Modified',
+    transferTitle: 'Transfers',
+    noDevice: 'No device detected',
+    deviceReady: (m, s) => `Connected: ${m || s}`,
+    bannerNone: '<b>No Android device detected.</b> Connect the phone with a USB cable and enable USB debugging: Settings → About phone → tap “Build number” 7 times → Developer options → turn on “USB debugging”. Then click Refresh.',
+    bannerUnauthorized: '<b>Device unauthorized.</b> On the phone, tick “Always allow from this computer” and tap Allow, then click Refresh.',
+    bannerOffline: '<b>Device offline.</b> Unplug and reconnect the cable, unlock the phone, then click Refresh.',
+    bannerAdbError: (e, p) => `<b>adb failed to run.</b> ${e}<br>Current adb path: <span class="mono">${p}</span> — change it in Settings.`,
+    emptyFolder: '(empty folder)',
+    loadFailed: (e) => `Failed to read: ${e}`,
+    itemsCount: (n, sel) => `${n} items${sel ? ` · ${sel} selected` : ''}`,
+    uploading: 'Uploading', downloading: 'Downloading',
+    transferOne: (verb, name, i, total, sec) => `${verb} ${name} (${i}/${total}) · ${sec}s`,
+    transferDone: (name, rate) => `✓ ${name} done${rate ? ' · ' + rate : ''}`,
+    transferFail: (name, err) => `✗ ${name} failed: ${err}`,
+    transferAllDone: (ok, total) => `Finished: ${ok}/${total} succeeded`,
+    overwriteTitle: 'Files already exist at destination',
+    overwriteBody: (list) => `These items already exist at the destination. Overwrite replaces files (folders are merged):<ul>${list}</ul>`,
+    overwrite: 'Overwrite', skipColliding: 'Skip existing', cancel: 'Cancel',
+    deleteTitle: 'Confirm delete',
+    deleteBody: (list) => `This permanently deletes (on the phone it cannot be undone; on the Mac it bypasses the Trash):<ul>${list}</ul>`,
+    confirmDelete: 'Delete',
+    newFolderTitle: 'New Folder', folderName: 'Folder name',
+    renameTitle: 'Rename', newName: 'New name',
+    create: 'Create', ok: 'OK',
+    invalidName: 'Name must not be empty or contain /',
+    settingsTitle: 'Settings',
+    adbPathLabel: 'adb path (empty = bundled adb)',
+    browse: 'Browse…', useBundled: 'Use bundled',
+    currentAdb: (p) => `In effect: ${p}`,
+    save: 'Save',
+    opFailed: (e) => `Operation failed: ${e}`,
+    pickLocalFirst: 'Select files on the left first',
+    pickRemoteFirst: 'Select files on the right first',
+    pickOneFirst: 'Select a file or folder first',
+    needDevice: 'Connect and authorize an Android device first',
+  },
+};
+
+let lang = 'zh';
+function t(key, ...args) {
+  const v = I18N[lang][key] ?? I18N.zh[key] ?? key;
+  return typeof v === 'function' ? v(...args) : v;
+}
+
+// ---------------------------------------------------------------------------
+// State
+// ---------------------------------------------------------------------------
+const state = {
+  devices: [],
+  serial: null,
+  activePane: 'local',
+  transferring: false,
+  local: { dir: '', entries: [], selected: new Set(), sortKey: 'name', sortDir: 1, anchor: -1, error: '' },
+  remote: { dir: '/sdcard', entries: [], selected: new Set(), sortKey: 'name', sortDir: 1, anchor: -1, error: '' },
+};
+
+const $ = (id) => document.getElementById(id);
+const els = {
+  deviceSelect: $('deviceSelect'), deviceStatus: $('deviceStatus'), banner: $('deviceBanner'),
+  localBody: $('localBody'), remoteBody: $('remoteBody'),
+  localPath: $('localPath'), remotePath: $('remotePath'),
+  localFoot: $('localFoot'), remoteFoot: $('remoteFoot'),
+  localEmpty: $('localEmpty'), remoteEmpty: $('remoteEmpty'),
+  progressBar: $('progressBar'), transferStatus: $('transferStatus'), transferLog: $('transferLog'),
+  modalOverlay: $('modalOverlay'), modalTitle: $('modalTitle'), modalBody: $('modalBody'),
+  modalInput: $('modalInput'), modalActions: $('modalActions'),
+};
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+function formatSize(bytes) {
+  if (bytes === null || bytes === undefined || Number.isNaN(bytes)) return '—';
+  if (bytes < 1024) return bytes + ' B';
+  const units = ['KB', 'MB', 'GB', 'TB'];
+  let v = bytes / 1024; let i = 0;
+  while (v >= 1024 && i < units.length - 1) { v /= 1024; i += 1; }
+  return v.toFixed(v >= 100 ? 0 : 1) + ' ' + units[i];
+}
+function formatDate(ms) {
+  if (!ms) return '—';
+  const d = new Date(ms);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function iconFor(entry) {
+  if (entry.type === 'dir') return '📁';
+  if (entry.type === 'link') return '🔗';
+  if (entry.type === 'file') return '📄';
+  return '▫️';
+}
+function remoteJoin(dir, name) {
+  if (!dir || dir === '/') return '/' + name;
+  return dir.replace(/\/+$/, '') + '/' + name;
+}
+function remoteParent(p) {
+  const clean = String(p).replace(/\/+$/, '');
+  const idx = clean.lastIndexOf('/');
+  return idx <= 0 ? '/' : clean.slice(0, idx);
+}
+function localJoin(dir, name) {
+  return dir.replace(/\/+$/, '') + '/' + name;
+}
+function localParent(p) {
+  const clean = String(p).replace(/\/+$/, '');
+  const idx = clean.lastIndexOf('/');
+  return idx <= 0 ? '/' : clean.slice(0, idx);
+}
+function baseName(p) {
+  const clean = String(p).replace(/\/+$/, '');
+  const idx = clean.lastIndexOf('/');
+  return idx === -1 ? clean : clean.slice(idx + 1);
+}
+
+function sortEntries(pane) {
+  const { sortKey, sortDir } = pane;
+  pane.entries.sort((a, b) => {
+    const ad = a.type === 'dir' ? 0 : 1;
+    const bd = b.type === 'dir' ? 0 : 1;
+    if (ad !== bd) return ad - bd;
+    let cmp = 0;
+    if (sortKey === 'name') cmp = a.name.localeCompare(b.name, undefined, { numeric: true });
+    else if (sortKey === 'size') cmp = (a.size ?? -1) - (b.size ?? -1);
+    else if (sortKey === 'mtime') cmp = (a.mtime ?? 0) - (b.mtime ?? 0);
+    return cmp * sortDir;
+  });
+}
+
+function log(msg, cls) {
+  const li = document.createElement('li');
+  li.textContent = msg;
+  if (cls) li.className = cls;
+  els.transferLog.prepend(li);
+  while (els.transferLog.children.length > 60) els.transferLog.lastChild.remove();
+}
+
+// ---------------------------------------------------------------------------
+// Modal
+// ---------------------------------------------------------------------------
+function showModal({ title, bodyHtml = '', input = null, buttons }) {
+  return new Promise((resolve) => {
+    els.modalTitle.textContent = title;
+    els.modalBody.innerHTML = bodyHtml;
+    if (input !== null) {
+      els.modalInput.classList.remove('hidden');
+      els.modalInput.value = input;
+    } else {
+      els.modalInput.classList.add('hidden');
+    }
+    els.modalActions.innerHTML = '';
+    for (const b of buttons) {
+      const btn = document.createElement('button');
+      btn.className = 'btn' + (b.kind === 'primary' ? ' primary' : b.kind === 'danger' ? ' danger' : '');
+      btn.textContent = b.label;
+      btn.addEventListener('click', () => {
+        els.modalOverlay.classList.add('hidden');
+        resolve({ value: b.value, input: els.modalInput.value });
+      });
+      els.modalActions.appendChild(btn);
+    }
+    els.modalOverlay.classList.remove('hidden');
+    if (input !== null) { els.modalInput.focus(); els.modalInput.select(); }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Rendering
+// ---------------------------------------------------------------------------
+function renderPane(side) {
+  const pane = state[side];
+  const body = side === 'local' ? els.localBody : els.remoteBody;
+  const empty = side === 'local' ? els.localEmpty : els.remoteEmpty;
+  const foot = side === 'local' ? els.localFoot : els.remoteFoot;
+  const pathInput = side === 'local' ? els.localPath : els.remotePath;
+  pathInput.value = pane.dir;
+  body.innerHTML = '';
+
+  if (pane.error) {
+    empty.textContent = t('loadFailed', pane.error);
+    empty.classList.remove('hidden');
+  } else if (pane.entries.length === 0) {
+    empty.textContent = t('emptyFolder');
+    empty.classList.remove('hidden');
+  } else {
+    empty.classList.add('hidden');
+  }
+
+  pane.entries.forEach((entry, idx) => {
+    const tr = document.createElement('tr');
+    if (pane.selected.has(entry.name)) tr.className = 'selected';
+    tr.draggable = true;
+    const linkNote = entry.type === 'link' && entry.linkTarget
+      ? ` <span class="link-target">→ ${escapeHtml(entry.linkTarget)}</span>` : '';
+    tr.innerHTML =
+      `<td><span class="file-icon">${iconFor(entry)}</span><span class="file-name">${escapeHtml(entry.name)}</span>${linkNote}</td>` +
+      `<td class="num">${entry.type === 'dir' ? '—' : formatSize(entry.size)}</td>` +
+      `<td>${formatDate(entry.mtime)}</td>`;
+    tr.addEventListener('click', (ev) => onRowClick(side, idx, ev));
+    tr.addEventListener('dblclick', () => onRowDblClick(side, entry));
+    tr.addEventListener('dragstart', (ev) => {
+      if (!pane.selected.has(entry.name)) {
+        pane.selected = new Set([entry.name]);
+        pane.anchor = idx;
+        renderPane(side);
+      }
+      dragPayload = { side, names: [...pane.selected] };
+      ev.dataTransfer.effectAllowed = 'copy';
+      ev.dataTransfer.setData('text/plain', entry.name);
+    });
+    body.appendChild(tr);
+  });
+
+  foot.textContent = t('itemsCount', pane.entries.length, pane.selected.size);
+
+  // sort arrows
+  const paneEl = side === 'local' ? $('localPane') : $('remotePane');
+  paneEl.querySelectorAll('th.sortable').forEach((th) => {
+    const arrow = th.querySelector('.arrow');
+    arrow.textContent = th.dataset.sort === pane.sortKey ? (pane.sortDir === 1 ? ' ▲' : ' ▼') : '';
+  });
+  updateButtons();
+}
+
+function onRowClick(side, idx, ev) {
+  const pane = state[side];
+  state.activePane = side;
+  const entry = pane.entries[idx];
+  if (ev.metaKey || ev.ctrlKey) {
+    if (pane.selected.has(entry.name)) pane.selected.delete(entry.name);
+    else pane.selected.add(entry.name);
+    pane.anchor = idx;
+  } else if (ev.shiftKey && pane.anchor >= 0) {
+    const [a, b] = [Math.min(pane.anchor, idx), Math.max(pane.anchor, idx)];
+    pane.selected = new Set(pane.entries.slice(a, b + 1).map((e) => e.name));
+  } else {
+    pane.selected = new Set([entry.name]);
+    pane.anchor = idx;
+  }
+  renderPane(side);
+}
+
+function onRowDblClick(side, entry) {
+  const pane = state[side];
+  if (entry.type !== 'dir' && entry.type !== 'link') return;
+  if (side === 'local') loadLocal(localJoin(pane.dir, entry.name));
+  else loadRemote(remoteJoin(pane.dir, entry.name));
+}
+
+// ---------------------------------------------------------------------------
+// Loading
+// ---------------------------------------------------------------------------
+async function loadLocal(dir) {
+  const r = await api.listLocal(dir);
+  state.local.dir = dir;
+  state.local.entries = r.entries || [];
+  state.local.error = r.ok ? '' : r.error;
+  state.local.selected = new Set();
+  state.local.anchor = -1;
+  sortEntries(state.local);
+  renderPane('local');
+}
+
+async function loadRemote(dir) {
+  if (!state.serial) {
+    state.remote.dir = dir;
+    state.remote.entries = [];
+    state.remote.error = '';
+    renderPane('remote');
+    return;
+  }
+  const r = await api.listRemote(state.serial, dir);
+  state.remote.dir = dir;
+  state.remote.entries = r.entries || [];
+  state.remote.error = r.ok ? '' : r.error;
+  state.remote.selected = new Set();
+  state.remote.anchor = -1;
+  sortEntries(state.remote);
+  renderPane('remote');
+}
+
+async function refreshDevices() {
+  const r = await api.getDevices();
+  const select = els.deviceSelect;
+  select.innerHTML = '';
+  if (!r.ok) {
+    state.devices = [];
+    state.serial = null;
+    els.deviceStatus.textContent = t('noDevice');
+    els.deviceStatus.className = 'device-status';
+    els.banner.innerHTML = t('bannerAdbError', escapeHtml(r.error || ''), escapeHtml(r.adbPath || ''));
+    els.banner.classList.remove('hidden');
+    renderPane('remote');
+    return;
+  }
+  state.devices = r.devices;
+  const ready = r.devices.filter((d) => d.state === 'device');
+  for (const d of r.devices) {
+    const opt = document.createElement('option');
+    opt.value = d.serial;
+    opt.textContent = `${d.model || d.serial} (${d.serial})${d.state !== 'device' ? ' · ' + d.state : ''}`;
+    opt.disabled = d.state !== 'device';
+    select.appendChild(opt);
+  }
+  if (ready.length) {
+    state.serial = ready.some((d) => d.serial === state.serial) ? state.serial : ready[0].serial;
+    select.value = state.serial;
+    const dev = ready.find((d) => d.serial === state.serial);
+    els.deviceStatus.textContent = t('deviceReady', dev.model, dev.serial);
+    els.deviceStatus.className = 'device-status ok';
+    els.banner.classList.add('hidden');
+  } else {
+    state.serial = null;
+    els.deviceStatus.textContent = t('noDevice');
+    els.deviceStatus.className = 'device-status';
+    if (r.devices.some((d) => d.state === 'unauthorized')) {
+      els.banner.innerHTML = t('bannerUnauthorized');
+    } else if (r.devices.some((d) => d.state === 'offline')) {
+      els.banner.innerHTML = t('bannerOffline');
+    } else {
+      els.banner.innerHTML = t('bannerNone');
+    }
+    els.banner.classList.remove('hidden');
+  }
+  await loadRemote(state.remote.dir);
+}
+
+// ---------------------------------------------------------------------------
+// Buttons state
+// ---------------------------------------------------------------------------
+function updateButtons() {
+  const ready = !!state.serial && !state.transferring;
+  $('btnUpload').disabled = !ready || state.local.selected.size === 0;
+  $('btnDownload').disabled = !ready || state.remote.selected.size === 0;
+  $('btnDelete').disabled = state.transferring ||
+    state[state.activePane].selected.size === 0 ||
+    (state.activePane === 'remote' && !state.serial);
+  $('btnRename').disabled = state.transferring ||
+    state[state.activePane].selected.size !== 1 ||
+    (state.activePane === 'remote' && !state.serial);
+  $('btnNewFolder').disabled = state.transferring ||
+    (state.activePane === 'remote' && !state.serial);
+}
+
+// ---------------------------------------------------------------------------
+// Transfers
+// ---------------------------------------------------------------------------
+let dragPayload = null;
+
+async function startTransfer(direction, sourcePaths) {
+  if (!state.serial) { log(t('needDevice'), 'fail'); return; }
+  if (!sourcePaths.length) return;
+  const destPane = direction === 'push' ? state.remote : state.local;
+  const destNames = new Set(destPane.entries.map((e) => e.name));
+  let items = sourcePaths.slice();
+  const collisions = items.filter((p) => destNames.has(baseName(p)));
+  if (collisions.length) {
+    const list = collisions.map((p) => `<li>${escapeHtml(baseName(p))}</li>`).join('');
+    const r = await showModal({
+      title: t('overwriteTitle'),
+      bodyHtml: t('overwriteBody', list),
+      buttons: [
+        { label: t('cancel'), value: 'cancel' },
+        { label: t('skipColliding'), value: 'skip' },
+        { label: t('overwrite'), value: 'overwrite', kind: 'primary' },
+      ],
+    });
+    if (r.value === 'cancel') return;
+    if (r.value === 'skip') {
+      items = items.filter((p) => !destNames.has(baseName(p)));
+      if (!items.length) return;
+    }
+  }
+  state.transferring = true;
+  updateButtons();
+  els.progressBar.classList.add('indeterminate');
+  const destDir = direction === 'push' ? state.remote.dir : state.local.dir;
+  const res = await api.transfer({ direction, serial: state.serial, items, destDir });
+  state.transferring = false;
+  els.progressBar.classList.remove('indeterminate');
+  els.progressBar.style.width = '0%';
+  const okCount = res.results.filter((x) => x.ok).length;
+  els.transferStatus.textContent = t('transferAllDone', okCount, res.results.length);
+  await loadLocal(state.local.dir);
+  await loadRemote(state.remote.dir);
+}
+
+api.onTransferProgress((p) => {
+  const verb = p.direction === 'push' ? t('uploading') : t('downloading');
+  if (p.phase === 'done') {
+    if (p.ok) log(t('transferDone', p.name, p.summary ? p.summary.rateText : ''), 'ok');
+    else log(t('transferFail', p.name, p.error || ''), 'fail');
+    return;
+  }
+  els.transferStatus.textContent = t('transferOne', verb, p.name, p.index + 1, p.total, (p.elapsedMs / 1000).toFixed(1));
+  if (p.percent !== null && p.percent !== undefined) {
+    els.progressBar.classList.remove('indeterminate');
+    els.progressBar.style.width = p.percent + '%';
+  } else {
+    els.progressBar.classList.add('indeterminate');
+    els.progressBar.style.width = '';
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Actions
+// ---------------------------------------------------------------------------
+function selectedPaths(side) {
+  const pane = state[side];
+  return [...pane.selected].map((name) =>
+    side === 'local' ? localJoin(pane.dir, name) : remoteJoin(pane.dir, name));
+}
+
+$('btnUpload').addEventListener('click', () => {
+  const paths = selectedPaths('local');
+  if (!paths.length) { log(t('pickLocalFirst'), 'fail'); return; }
+  startTransfer('push', paths);
+});
+$('btnDownload').addEventListener('click', () => {
+  const paths = selectedPaths('remote');
+  if (!paths.length) { log(t('pickRemoteFirst'), 'fail'); return; }
+  startTransfer('pull', paths);
+});
+
+$('btnDelete').addEventListener('click', async () => {
+  const side = state.activePane;
+  const paths = selectedPaths(side);
+  if (!paths.length) { log(t('pickOneFirst'), 'fail'); return; }
+  if (side === 'remote' && !state.serial) { log(t('needDevice'), 'fail'); return; }
+  const list = paths.map((p) => `<li>${escapeHtml(baseName(p))}</li>`).join('');
+  const r = await showModal({
+    title: t('deleteTitle'),
+    bodyHtml: t('deleteBody', list),
+    buttons: [
+      { label: t('cancel'), value: 'cancel' },
+      { label: t('confirmDelete'), value: 'delete', kind: 'danger' },
+    ],
+  });
+  if (r.value !== 'delete') return;
+  const res = side === 'local'
+    ? await api.deleteLocal(paths)
+    : await api.deleteRemote(state.serial, paths);
+  if (!res.ok) log(t('opFailed', res.error), 'fail');
+  if (side === 'local') await loadLocal(state.local.dir);
+  else await loadRemote(state.remote.dir);
+});
+
+$('btnNewFolder').addEventListener('click', async () => {
+  const side = state.activePane;
+  if (side === 'remote' && !state.serial) { log(t('needDevice'), 'fail'); return; }
+  const r = await showModal({
+    title: t('newFolderTitle'),
+    bodyHtml: escapeHtml(t('folderName')),
+    input: '',
+    buttons: [
+      { label: t('cancel'), value: 'cancel' },
+      { label: t('create'), value: 'create', kind: 'primary' },
+    ],
+  });
+  if (r.value !== 'create') return;
+  const name = (r.input || '').trim();
+  if (!name || name.includes('/')) { log(t('invalidName'), 'fail'); return; }
+  const res = side === 'local'
+    ? await api.mkdirLocal(localJoin(state.local.dir, name))
+    : await api.mkdirRemote(state.serial, remoteJoin(state.remote.dir, name));
+  if (!res.ok) log(t('opFailed', res.error), 'fail');
+  if (side === 'local') await loadLocal(state.local.dir);
+  else await loadRemote(state.remote.dir);
+});
+
+$('btnRename').addEventListener('click', async () => {
+  const side = state.activePane;
+  const pane = state[side];
+  if (pane.selected.size !== 1) { log(t('pickOneFirst'), 'fail'); return; }
+  if (side === 'remote' && !state.serial) { log(t('needDevice'), 'fail'); return; }
+  const oldName = [...pane.selected][0];
+  const r = await showModal({
+    title: t('renameTitle'),
+    bodyHtml: escapeHtml(t('newName')),
+    input: oldName,
+    buttons: [
+      { label: t('cancel'), value: 'cancel' },
+      { label: t('ok'), value: 'ok', kind: 'primary' },
+    ],
+  });
+  if (r.value !== 'ok') return;
+  const name = (r.input || '').trim();
+  if (!name || name.includes('/') || name === oldName) {
+    if (name !== oldName) log(t('invalidName'), 'fail');
+    return;
+  }
+  const res = side === 'local'
+    ? await api.renameLocal(localJoin(pane.dir, oldName), localJoin(pane.dir, name))
+    : await api.renameRemote(state.serial, remoteJoin(pane.dir, oldName), remoteJoin(pane.dir, name));
+  if (!res.ok) log(t('opFailed', res.error), 'fail');
+  if (side === 'local') await loadLocal(state.local.dir);
+  else await loadRemote(state.remote.dir);
+});
+
+// ---------------------------------------------------------------------------
+// Navigation & sorting
+// ---------------------------------------------------------------------------
+$('localUp').addEventListener('click', () => loadLocal(localParent(state.local.dir)));
+$('remoteUp').addEventListener('click', () => loadRemote(remoteParent(state.remote.dir)));
+$('remoteHome').addEventListener('click', () => loadRemote('/sdcard'));
+$('localGo').addEventListener('click', () => loadLocal(els.localPath.value.trim() || '/'));
+$('remoteGo').addEventListener('click', () => loadRemote(els.remotePath.value.trim() || '/sdcard'));
+els.localPath.addEventListener('keydown', (e) => { if (e.key === 'Enter') loadLocal(els.localPath.value.trim() || '/'); });
+els.remotePath.addEventListener('keydown', (e) => { if (e.key === 'Enter') loadRemote(els.remotePath.value.trim() || '/sdcard'); });
+$('localPick').addEventListener('click', async () => {
+  const r = await api.pickFolder();
+  if (r.ok) loadLocal(r.path);
+});
+$('localPane').addEventListener('mousedown', () => { state.activePane = 'local'; updateButtons(); });
+$('remotePane').addEventListener('mousedown', () => { state.activePane = 'remote'; updateButtons(); });
+
+document.querySelectorAll('th.sortable').forEach((th) => {
+  th.addEventListener('click', () => {
+    const side = th.closest('.pane').id === 'localPane' ? 'local' : 'remote';
+    const pane = state[side];
+    if (pane.sortKey === th.dataset.sort) pane.sortDir *= -1;
+    else { pane.sortKey = th.dataset.sort; pane.sortDir = 1; }
+    sortEntries(pane);
+    renderPane(side);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Drag & drop
+// ---------------------------------------------------------------------------
+function setupDrop(el, side) {
+  el.addEventListener('dragover', (ev) => {
+    ev.preventDefault();
+    el.classList.add('dragover');
+  });
+  el.addEventListener('dragleave', () => el.classList.remove('dragover'));
+  el.addEventListener('drop', (ev) => {
+    ev.preventDefault();
+    el.classList.remove('dragover');
+    if (state.transferring) return;
+    // Files from Finder -> upload to phone (only meaningful on remote pane)
+    if (ev.dataTransfer.files && ev.dataTransfer.files.length) {
+      if (side !== 'remote') return;
+      const paths = [...ev.dataTransfer.files].map((f) => api.getPathForFile(f)).filter(Boolean);
+      if (paths.length) startTransfer('push', paths);
+      return;
+    }
+    // Between panes
+    if (dragPayload && dragPayload.side !== side) {
+      const paths = dragPayload.names.map((name) =>
+        dragPayload.side === 'local'
+          ? localJoin(state.local.dir, name)
+          : remoteJoin(state.remote.dir, name));
+      startTransfer(dragPayload.side === 'local' ? 'push' : 'pull', paths);
+    }
+    dragPayload = null;
+  });
+}
+setupDrop($('localDrop'), 'local');
+setupDrop($('remoteDrop'), 'remote');
+document.addEventListener('dragend', () => { dragPayload = null; });
+
+// ---------------------------------------------------------------------------
+// Devices, settings, language
+// ---------------------------------------------------------------------------
+$('refreshDevices').addEventListener('click', refreshDevices);
+els.deviceSelect.addEventListener('change', () => {
+  state.serial = els.deviceSelect.value || null;
+  refreshDevices();
+});
+
+function applyLang() {
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    el.textContent = t(el.dataset.i18n);
+  });
+  $('langToggle').textContent = lang === 'zh' ? 'EN' : '中文';
+  document.documentElement.lang = lang === 'zh' ? 'zh' : 'en';
+  renderPane('local');
+  renderPane('remote');
+  refreshDevices();
+}
+$('langToggle').addEventListener('click', async () => {
+  lang = lang === 'zh' ? 'en' : 'zh';
+  await api.setSettings({ lang });
+  applyLang();
+});
+
+$('openSettings').addEventListener('click', async () => {
+  const s = await api.getSettings();
+  const r = await showModal({
+    title: t('settingsTitle'),
+    bodyHtml:
+      `<div>${escapeHtml(t('adbPathLabel'))}</div>` +
+      `<div class="mono" style="margin-top:6px">${escapeHtml(t('currentAdb', s.resolvedAdbPath))}</div>`,
+    input: s.adbPath || '',
+    buttons: [
+      { label: t('useBundled'), value: 'bundled' },
+      { label: t('browse'), value: 'browse' },
+      { label: t('cancel'), value: 'cancel' },
+      { label: t('save'), value: 'save', kind: 'primary' },
+    ],
+  });
+  if (r.value === 'browse') {
+    const picked = await api.pickAdb();
+    if (picked.ok) {
+      await api.setSettings({ adbPath: picked.path });
+      await refreshDevices();
+    }
+    return;
+  }
+  if (r.value === 'bundled') {
+    await api.setSettings({ adbPath: '' });
+    await refreshDevices();
+    return;
+  }
+  if (r.value === 'save') {
+    await api.setSettings({ adbPath: (r.input || '').trim() });
+    await refreshDevices();
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Init
+// ---------------------------------------------------------------------------
+(async function init() {
+  const s = await api.getSettings();
+  lang = s.lang === 'en' ? 'en' : 'zh';
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    el.textContent = t(el.dataset.i18n);
+  });
+  $('langToggle').textContent = lang === 'zh' ? 'EN' : '中文';
+  const home = await api.homeInfo();
+  await loadLocal(home.downloads);
+  await refreshDevices();
+})();

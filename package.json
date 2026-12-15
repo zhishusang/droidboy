@@ -1,0 +1,54 @@
+{
+  "author": "DroidBoy contributors",
+  "build": {
+    "appId": "io.github.droidboy.app",
+    "artifactName": "DroidBoy-v${version}-mac-${arch}.zip",
+    "extraResources": [
+      {
+        "filter": [
+          "**/*"
+        ],
+        "from": "vendor/adb",
+        "to": "vendor/adb"
+      }
+    ],
+    "files": [
+      "main.js",
+      "preload.js",
+      "lib/**",
+      "renderer/**",
+      "package.json"
+    ],
+    "mac": {
+      "category": "public.app-category.utilities",
+      "icon": "build/icon.png",
+      "identity": null,
+      "target": [
+        {
+          "arch": [
+            "arm64"
+          ],
+          "target": "zip"
+        }
+      ]
+    },
+    "productName": "DroidBoy"
+  },
+  "description": "Open-source Mac ⇄ Android file transfer over ADB (no MTP). Dual-pane, drag-and-drop, bundled adb.",
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "license": "MIT",
+  "main": "main.js",
+  "name": "droidboy",
+  "scripts": {
+    "dist": "electron-builder --mac zip --arm64",
+    "start": "electron .",
+    "test": "node test/parser.test.js && node test/quoting.test.js",
+    "fetch-adb": "bash scripts/fetch-adb.sh",
+    "predist": "bash scripts/fetch-adb.sh"
+  },
+  "version": "1.0.0",
+  "productName": "DroidBoy"
+}

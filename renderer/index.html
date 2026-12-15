@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
+<title>DroidBoy</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">⇄</span>
+    <div>
+      <div class="app-name">DroidBoy</div>
+      <div class="app-sub" data-i18n="subtitle">Mac ⇄ Android 文件传输（ADB）</div>
+    </div>
+  </div>
+  <div class="device-box">
+    <label data-i18n="device">设备</label>
+    <select id="deviceSelect"></select>
+    <button id="refreshDevices" class="btn" data-i18n="refresh">刷新</button>
+    <span id="deviceStatus" class="device-status"></span>
+  </div>
+  <div class="top-actions">
+    <button id="langToggle" class="btn">EN</button>
+    <button id="openSettings" class="btn" data-i18n="settings">设置</button>
+  </div>
+</header>
+
+<div id="deviceBanner" class="banner hidden"></div>
+
+<div class="toolbar">
+  <button id="btnUpload" class="btn primary" data-i18n="upload">上传到手机 →</button>
+  <button id="btnDownload" class="btn primary" data-i18n="download">← 下载到 Mac</button>
+  <span class="sep"></span>
+  <button id="btnNewFolder" class="btn" data-i18n="newFolder">新建文件夹</button>
+  <button id="btnRename" class="btn" data-i18n="rename">重命名</button>
+  <button id="btnDelete" class="btn danger" data-i18n="delete">删除</button>
+  <span class="hint" data-i18n="hint">提示：可把访达里的文件直接拖到右侧手机栏上传；双击文件夹进入。</span>
+</div>
+
+<main class="panes">
+  <section class="pane" id="localPane">
+    <div class="pane-head">
+      <span class="pane-title" data-i18n="localTitle">Mac 本地</span>
+      <button class="btn small" id="localUp">↑</button>
+      <input id="localPath" class="path-input" spellcheck="false">
+      <button class="btn small" id="localGo" data-i18n="go">前往</button>
+      <button class="btn small" id="localPick" data-i18n="pickFolder">选择…</button>
+    </div>
+    <div class="table-wrap" id="localDrop">
+      <table class="files">
+        <thead><tr>
+          <th data-sort="name" class="sortable"><span data-i18n="colName">名称</span><span class="arrow"></span></th>
+          <th data-sort="size" class="sortable num"><span data-i18n="colSize">大小</span><span class="arrow"></span></th>
+          <th data-sort="mtime" class="sortable"><span data-i18n="colDate">修改时间</span><span class="arrow"></span></th>
+        </tr></thead>
+        <tbody id="localBody"></tbody>
+      </table>
+      <div class="pane-empty hidden" id="localEmpty"></div>
+    </div>
+    <div class="pane-foot" id="localFoot"></div>
+  </section>
+
+  <section class="pane" id="remotePane">
+    <div class="pane-head">
+      <span class="pane-title" data-i18n="remoteTitle">Android 手机</span>
+      <button class="btn small" id="remoteUp">↑</button>
+      <input id="remotePath" class="path-input" spellcheck="false">
+      <button class="btn small" id="remoteGo" data-i18n="go">前往</button>
+      <button class="btn small" id="remoteHome">/sdcard</button>
+    </div>
+    <div class="table-wrap" id="remoteDrop">
+      <table class="files">
+        <thead><tr>
+          <th data-sort="name" class="sortable"><span data-i18n="colName">名称</span><span class="arrow"></span></th>
+          <th data-sort="size" class="sortable num"><span data-i18n="colSize">大小</span><span class="arrow"></span></th>
+          <th data-sort="mtime" class="sortable"><span data-i18n="colDate">修改时间</span><span class="arrow"></span></th>
+        </tr></thead>
+        <tbody id="remoteBody"></tbody>
+      </table>
+      <div class="pane-empty hidden" id="remoteEmpty"></div>
+    </div>
+    <div class="pane-foot" id="remoteFoot"></div>
+  </section>
+</main>
+
+<section class="transfer-box">
+  <div class="transfer-head">
+    <span data-i18n="transferTitle">传输</span>
+    <span id="transferStatus" class="transfer-status"></span>
+  </div>
+  <div class="progress-track"><div id="progressBar" class="progress-bar"></div></div>
+  <ul id="transferLog" class="transfer-log"></ul>
+</section>
+
+<!-- Generic modal -->
+<div id="modalOverlay" class="modal-overlay hidden">
+  <div class="modal">
+    <h3 id="modalTitle"></h3>
+    <div id="modalBody"></div>
+    <input id="modalInput" class="modal-input hidden" spellcheck="false">
+    <div class="modal-actions" id="modalActions"></div>
+  </div>
+</div>
+
+<script src="renderer.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.log
+.DS_Store
+
+# adb binary is fetched at build time (scripts/fetch-adb.sh), not committed
+vendor/adb/adb
+vendor/adb/lib64/
