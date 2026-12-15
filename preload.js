@@ -22,5 +22,6 @@ contextBridge.exposeInMainWorld('droidboy', {
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),
   pickAdb: () => ipcRenderer.invoke('dialog:pickAdb'),
   pickFolder: () => ipcRenderer.invoke('dialog:pickFolder'),
+  pickFiles: () => ipcRenderer.invoke('dialog:pickFiles'),
   getPathForFile: (file) => webUtils.getPathForFile(file),
 });

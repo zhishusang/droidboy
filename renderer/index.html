@@ -18,6 +18,7 @@
   <div class="device-box">
     <label data-i18n="device">设备</label>
     <select id="deviceSelect"></select>
+    <button id="deviceRename" class="btn" data-i18n="deviceRename">改名</button>
     <button id="refreshDevices" class="btn" data-i18n="refresh">刷新</button>
     <span id="deviceStatus" class="device-status"></span>
   </div>
@@ -44,10 +45,12 @@
   <span class="hint" data-i18n="hint">提示：可把访达里的文件直接拖到右侧手机栏上传；双击文件夹进入。</span>
 </div>
 
-<main class="panes">
+<main class="panes" id="panes">
+  <button class="pane-strip hidden" id="localStrip" title="展开 Mac 本地栏"><span data-i18n="localTitle">Mac 本地</span><span class="strip-arrow">»</span></button>
   <section class="pane" id="localPane">
     <div class="pane-head">
       <span class="pane-title" data-i18n="localTitle">Mac 本地</span>
+      <button class="btn small collapse-btn" id="localCollapse" title="折叠此栏">«</button>
       <button class="btn small" id="localUp">↑</button>
       <input id="localPath" class="path-input" spellcheck="false">
       <button class="btn small" id="localGo" data-i18n="go">前往</button>
@@ -71,6 +74,7 @@
   <section class="pane" id="remotePane">
     <div class="pane-head">
       <span class="pane-title" data-i18n="remoteTitle">Android 手机</span>
+      <button class="btn small collapse-btn" id="remoteCollapse" title="折叠此栏">»</button>
       <button class="btn small" id="remoteUp">↑</button>
       <input id="remotePath" class="path-input" spellcheck="false">
       <button class="btn small" id="remoteGo" data-i18n="go">前往</button>
@@ -90,6 +94,7 @@
     </div>
     <div class="pane-foot" id="remoteFoot"></div>
   </section>
+  <button class="pane-strip hidden" id="remoteStrip" title="展开 Android 手机栏"><span class="strip-arrow">«</span><span data-i18n="remoteTitle">Android 手机</span></button>
 </main>
 
 <section class="transfer-box">

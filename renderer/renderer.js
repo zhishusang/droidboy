@@ -7,7 +7,8 @@ const api = window.droidboy;
 const I18N = {
   zh: {
     subtitle: 'Mac ⇄ Android 文件传输（ADB）',
-    device: '设备', refresh: '刷新', settings: '设置',
+    device: '设备', refresh: '刷新', settings: '设置', deviceRename: '改名',
+    deviceAliasTitle: '给设备起个名字', deviceAliasHint: '只改 DroidBoy 里的显示名，不动手机本身。留空恢复默认。',
     upload: '上传到手机 →', download: '← 下载到 Mac',
     newFolder: '新建文件夹', rename: '重命名', delete: '删除',
     hint: '提示：拖文件到右侧上传；双击文件夹进入；选中文件按空格快速预览。',
@@ -25,6 +26,7 @@ const I18N = {
     menuPreview: '预览', menuOpen: '打开', menuSelectAll: '全选',
     menuRefreshPane: '刷新此栏', menuPrev: '上一张', menuNext: '下一张',
     menuClosePreview: '关闭预览',
+    expandPane: '展开此栏',
     transferTitle: '传输',
     noDevice: '未检测到设备',
     deviceReady: (m, s) => `已连接：${m || s}`,
@@ -63,7 +65,8 @@ const I18N = {
   },
   en: {
     subtitle: 'Mac ⇄ Android file transfer (ADB)',
-    device: 'Device', refresh: 'Refresh', settings: 'Settings',
+    device: 'Device', refresh: 'Refresh', settings: 'Settings', deviceRename: 'Rename',
+    deviceAliasTitle: 'Name this device', deviceAliasHint: 'Changes the display name in DroidBoy only, not the phone. Leave empty to reset.',
     upload: 'Upload to phone →', download: '← Download to Mac',
     newFolder: 'New Folder', rename: 'Rename', delete: 'Delete',
     hint: 'Tip: drag files onto the phone pane to upload. Double-click a folder to open it. Press Space to preview a file.',
@@ -80,6 +83,7 @@ const I18N = {
     menuPreview: 'Preview', menuOpen: 'Open', menuSelectAll: 'Select All',
     menuRefreshPane: 'Refresh Pane', menuPrev: 'Previous', menuNext: 'Next',
     menuClosePreview: 'Close Preview',
+    expandPane: 'Expand pane',
     colName: 'Name', colSize: 'Size', colDate: 'Modified',
     transferTitle: 'Transfers',
     noDevice: 'No device detected',
@@ -133,6 +137,8 @@ const state = {
   serial: null,
   activePane: 'local',
   viewMode: localStorage.getItem('droidboy-view') === 'grid' ? 'grid' : 'list',
+  collapsed: { local: false, remote: false },
+  deviceAliases: {},
   transferring: false,
   local: { dir: '', entries: [], selected: new Set(), sortKey: 'name', sortDir: 1, anchor: -1, error: '' },
   remote: { dir: '/sdcard', entries: [], selected: new Set(), sortKey: 'name', sortDir: 1, anchor: -1, error: '' },
@@ -660,6 +666,42 @@ function paneContextMenu(side, x, y) {
   ]);
 }
 
+// ---------------------------------------------------------------------------
+// Pane collapse (single-pane focus mode)
+// ---------------------------------------------------------------------------
+function applyCollapse() {
+  const panes = $('panes');
+  panes.classList.toggle('collapsed-local', state.collapsed.local);
+  panes.classList.toggle('collapsed-remote', state.collapsed.remote);
+  $('localStrip').classList.toggle('hidden', !state.collapsed.local);
+  $('remoteStrip').classList.toggle('hidden', !state.collapsed.remote);
+  $('localStrip').title = t('expandPane') + ' · ' + state.local.dir;
+  $('remoteStrip').title = t('expandPane') + ' · ' + state.remote.dir;
+  if (state.collapsed.local && state.activePane === 'local') state.activePane = 'remote';
+  if (state.collapsed.remote && state.activePane === 'remote') state.activePane = 'local';
+  localStorage.setItem('droidboy-collapsed', JSON.stringify(state.collapsed));
+  updateButtons();
+}
+
+function setCollapsed(side, value) {
+  const other = side === 'local' ? 'remote' : 'local';
+  if (value && state.collapsed[other]) return; // keep at least one pane visible
+  state.collapsed[side] = value;
+  applyCollapse();
+}
+
+$('localCollapse').addEventListener('click', () => setCollapsed('local', true));
+$('remoteCollapse').addEventListener('click', () => setCollapsed('remote', true));
+$('localStrip').addEventListener('click', () => setCollapsed('local', false));
+$('remoteStrip').addEventListener('click', () => setCollapsed('remote', false));
+
+try {
+  const saved = JSON.parse(localStorage.getItem('droidboy-collapsed') || '{}');
+  if (saved.local && !saved.remote) state.collapsed.local = true;
+  if (saved.remote && !saved.local) state.collapsed.remote = true;
+} catch { /* keep defaults */ }
+applyCollapse();
+
 els.previewOverlay.addEventListener('contextmenu', (ev) => {
   ev.preventDefault();
   showContextMenu(ev.clientX, ev.clientY, [
@@ -792,6 +834,12 @@ async function loadRemote(dir) {
   renderPane('remote');
 }
 
+function deviceLabel(d) {
+  const alias = state.deviceAliases[d.serial];
+  const base = alias || d.model || d.serial;
+  return `${base} (${d.serial})${d.state !== 'device' ? ' · ' + d.state : ''}`;
+}
+
 async function refreshDevices() {
   const r = await api.getDevices();
   const select = els.deviceSelect;
@@ -811,7 +859,7 @@ async function refreshDevices() {
   for (const d of r.devices) {
     const opt = document.createElement('option');
     opt.value = d.serial;
-    opt.textContent = `${d.model || d.serial} (${d.serial})${d.state !== 'device' ? ' · ' + d.state : ''}`;
+    opt.textContent = deviceLabel(d);
     opt.disabled = d.state !== 'device';
     select.appendChild(opt);
   }
@@ -819,7 +867,7 @@ async function refreshDevices() {
     state.serial = ready.some((d) => d.serial === state.serial) ? state.serial : ready[0].serial;
     select.value = state.serial;
     const dev = ready.find((d) => d.serial === state.serial);
-    els.deviceStatus.textContent = t('deviceReady', dev.model, dev.serial);
+    els.deviceStatus.textContent = t('deviceReady', state.deviceAliases[dev.serial] || dev.model, dev.serial);
     els.deviceStatus.className = 'device-status ok';
     els.banner.classList.add('hidden');
   } else {
@@ -843,8 +891,8 @@ async function refreshDevices() {
 // ---------------------------------------------------------------------------
 function updateButtons() {
   const ready = !!state.serial && !state.transferring;
-  $('btnUpload').disabled = !ready || state.local.selected.size === 0;
-  $('btnDownload').disabled = !ready || state.remote.selected.size === 0;
+  $('btnUpload').disabled = !ready || (!state.collapsed.local && state.local.selected.size === 0);
+  $('btnDownload').disabled = !ready || state.collapsed.remote || state.remote.selected.size === 0;
   $('btnDelete').disabled = state.transferring ||
     state[state.activePane].selected.size === 0 ||
     (state.activePane === 'remote' && !state.serial);
@@ -930,7 +978,12 @@ function selectedPaths(side) {
     side === 'local' ? localJoin(pane.dir, name) : remoteJoin(pane.dir, name));
 }
 
-$('btnUpload').addEventListener('click', () => {
+$('btnUpload').addEventListener('click', async () => {
+  if (state.collapsed.local) {
+    const r = await api.pickFiles();
+    if (r.ok && r.paths.length) startTransfer('push', r.paths);
+    return;
+  }
   const paths = selectedPaths('local');
   if (!paths.length) { log(t('pickLocalFirst'), 'fail'); return; }
   startTransfer('push', paths);
@@ -1164,11 +1217,32 @@ $('openSettings').addEventListener('click', async () => {
   }
 });
 
+$('deviceRename').addEventListener('click', async () => {
+  if (!state.serial) { log(t('needDevice'), 'fail'); return; }
+  const dev = state.devices.find((d) => d.serial === state.serial);
+  const r = await showModal({
+    title: t('deviceAliasTitle'),
+    bodyHtml: escapeHtml(t('deviceAliasHint')),
+    input: state.deviceAliases[state.serial] || (dev && dev.model) || '',
+    buttons: [
+      { label: t('cancel'), value: 'cancel' },
+      { label: t('save'), value: 'save', kind: 'primary' },
+    ],
+  });
+  if (r.value !== 'save') return;
+  const name = (r.input || '').trim();
+  if (name) state.deviceAliases[state.serial] = name;
+  else delete state.deviceAliases[state.serial];
+  await api.setSettings({ deviceAliases: state.deviceAliases });
+  await refreshDevices();
+});
+
 // ---------------------------------------------------------------------------
 // Init
 // ---------------------------------------------------------------------------
 (async function init() {
   const s = await api.getSettings();
+  state.deviceAliases = s.deviceAliases || {};
   lang = s.lang === 'en' ? 'en' : 'zh';
   document.querySelectorAll('[data-i18n]').forEach((el) => {
     el.textContent = t(el.dataset.i18n);

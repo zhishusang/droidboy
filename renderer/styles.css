@@ -188,6 +188,21 @@ table.files tbody tr.selected { background: var(--row-selected); box-shadow: ins
   transition: transform 0.1s ease, background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
 }
 .grid-card:hover { background: var(--row-hover); transform: translateY(-2px); box-shadow: var(--shadow-sm); }
+.panes.collapsed-local #localPane { display: none; }
+.panes.collapsed-remote #remotePane { display: none; }
+.pane-strip {
+  flex: 0 0 34px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 10px;
+  border: 1px solid var(--border); border-radius: 12px;
+  background: var(--surface); color: var(--muted);
+  cursor: pointer; font-size: 13px; padding: 12px 0;
+  box-shadow: var(--shadow-sm);
+}
+.pane-strip.hidden { display: none; }
+.pane-strip:hover { color: var(--text); border-color: var(--accent); }
+.pane-strip span:first-child, .pane-strip span:last-child { writing-mode: vertical-rl; letter-spacing: 2px; }
+.pane-strip .strip-arrow { writing-mode: horizontal-tb; font-size: 15px; }
+.collapse-btn { margin-left: -2px; }
 .context-menu {
   position: fixed; z-index: 80; min-width: 180px;
   padding: 5px; border-radius: 10px;

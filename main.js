@@ -373,6 +373,15 @@ ipcMain.handle('dialog:pickAdb', async () => {
   return { ok: true, path: r.filePaths[0] };
 });
 
+ipcMain.handle('dialog:pickFiles', async () => {
+  const r = await dialog.showOpenDialog(mainWindow, {
+    title: 'Select files to upload',
+    properties: ['openFile', 'openDirectory', 'multiSelections'],
+  });
+  if (r.canceled || !r.filePaths.length) return { ok: false, paths: [] };
+  return { ok: true, paths: r.filePaths };
+});
+
 ipcMain.handle('dialog:pickFolder', async () => {
   const r = await dialog.showOpenDialog(mainWindow, {
     title: 'Select folder',
