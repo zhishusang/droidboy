@@ -27,6 +27,8 @@ const I18N = {
     menuRefreshPane: '刷新此栏', menuPrev: '上一张', menuNext: '下一张',
     menuClosePreview: '关闭预览',
     expandPane: '展开此栏',
+    menuCopyImage: '复制图片', menuDownloadThis: '下载这张到 Mac', menuCopyName: '复制文件名',
+    copiedImage: (n) => `✓ 已复制图片「${n}」，可直接粘贴`, copiedName: (n) => `✓ 已复制文件名「${n}」`,
     transferTitle: '传输',
     noDevice: '未检测到设备',
     deviceReady: (m, s) => `已连接：${m || s}`,
@@ -84,6 +86,8 @@ const I18N = {
     menuRefreshPane: 'Refresh Pane', menuPrev: 'Previous', menuNext: 'Next',
     menuClosePreview: 'Close Preview',
     expandPane: 'Expand pane',
+    menuCopyImage: 'Copy Image', menuDownloadThis: 'Download to Mac', menuCopyName: 'Copy File Name',
+    copiedImage: (n) => `✓ Copied image "${n}" — paste anywhere`, copiedName: (n) => `✓ Copied file name "${n}"`,
     colName: 'Name', colSize: 'Size', colDate: 'Modified',
     transferTitle: 'Transfers',
     noDevice: 'No device detected',
@@ -182,21 +186,264 @@ function formatDate(ms) {
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-const SVG_ICONS = {
-  folder: '<svg viewBox="0 0 48 48"><defs><linearGradient id="fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#93cdf7"/><stop offset="1" stop-color="#57a5e6"/></linearGradient></defs><path d="M6 15a3.5 3.5 0 0 1 3.5-3.5h9.5l4.5 5.5H39A3.5 3.5 0 0 1 42.5 20.5V40A3.5 3.5 0 0 1 39 43.5H9.5A3.5 3.5 0 0 1 6 40z" fill="#3f8fd9"/><path d="M6 21.5h36.5V40A3.5 3.5 0 0 1 39 43.5H9.5A3.5 3.5 0 0 1 6 40z" fill="url(#fg)"/><path d="M6 21.5h36.5v2.2H6z" fill="#ffffff" opacity="0.35"/></svg>',
-  link: '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="19" fill="#e8eef7"/><path d="M20 28a5 5 0 0 0 7 0l5-5a5 5 0 1 0-7-7l-2 2" fill="none" stroke="#3f8fd9" stroke-width="3.4" stroke-linecap="round"/><path d="M28 20a5 5 0 0 0-7 0l-5 5a5 5 0 1 0 7 7l2-2" fill="none" stroke="#3f8fd9" stroke-width="3.4" stroke-linecap="round"/></svg>',
-  image: '<svg viewBox="0 0 48 48"><rect x="6" y="8" width="36" height="32" rx="4" fill="#eef6ee" stroke="#7bb87b" stroke-width="2"/><circle cx="16" cy="17" r="3.4" fill="#f4b942"/><path d="M8 36l10-11 7 7 5-5 10 9z" fill="#6db56d"/></svg>',
-  video: '<svg viewBox="0 0 48 48"><rect x="6" y="10" width="36" height="28" rx="4" fill="#2b2f3a"/><path d="M21 18l12 6-12 6z" fill="#fff"/></svg>',
-  audio: '<svg viewBox="0 0 48 48"><rect x="6" y="8" width="36" height="32" rx="4" fill="#f3eafd" stroke="#a98fe0" stroke-width="2"/><path d="M29 14v14.3a5 5 0 1 1-3-4.6V17l11-2.4v3.6z" fill="#8a63d2"/></svg>',
-  archive: '<svg viewBox="0 0 48 48"><rect x="10" y="6" width="28" height="36" rx="3" fill="#fdf3e3" stroke="#d9a84e" stroke-width="2"/><rect x="21" y="6" width="6" height="36" fill="#d9a84e" opacity="0.45"/><rect x="21" y="20" width="6" height="8" fill="#b9822e"/></svg>',
-  pdf: '<svg viewBox="0 0 48 48"><path d="M12 4h17l9 9v29a3 3 0 0 1-3 3H12a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z" fill="#fdecec" stroke="#d66" stroke-width="2"/><path d="M29 4v9h9" fill="none" stroke="#d66" stroke-width="2"/><text x="24" y="34" font-size="10" font-weight="700" fill="#c0392b" text-anchor="middle">PDF</text></svg>',
-  doc: '<svg viewBox="0 0 48 48"><path d="M12 4h17l9 9v29a3 3 0 0 1-3 3H12a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z" fill="#fff" stroke="#9db8d9" stroke-width="2"/><path d="M29 4v9h9" fill="none" stroke="#9db8d9" stroke-width="2"/><path d="M16 22h16M16 28h16M16 34h10" stroke="#7aa3cf" stroke-width="2.4" stroke-linecap="round"/></svg>',
-  sheet: '<svg viewBox="0 0 48 48"><rect x="7" y="7" width="34" height="34" rx="3" fill="#eef7ee" stroke="#6db56d" stroke-width="2"/><path d="M7 18h34M7 29h34M18 7v34M30 7v34" stroke="#6db56d" stroke-width="1.8"/></svg>',
-  slides: '<svg viewBox="0 0 48 48"><rect x="6" y="8" width="36" height="26" rx="3" fill="#fdf1e7" stroke="#e08a4e" stroke-width="2"/><path d="M24 34v5M15 43l9-4 9 4" stroke="#e08a4e" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M14 26l7-6 5 4 8-7" stroke="#e08a4e" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>',
-  package: '<svg viewBox="0 0 48 48"><path d="M24 5l17 8v22l-17 8-17-8V13z" fill="#e8dcc8" stroke="#b99b5f" stroke-width="2"/><path d="M7 13l17 8 17-8M24 21v22" fill="none" stroke="#b99b5f" stroke-width="2"/></svg>',
-  code: '<svg viewBox="0 0 48 48"><rect x="6" y="9" width="36" height="30" rx="4" fill="#23262e"/><path d="M18 19l-6 5 6 5M30 19l6 5-6 5" fill="none" stroke="#7ee0a3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  file: '<svg viewBox="0 0 48 48"><path d="M12 4h17l9 9v29a3 3 0 0 1-3 3H12a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z" fill="#fff" stroke="#b9c2cf" stroke-width="2"/><path d="M29 4v9h9" fill="none" stroke="#b9c2cf" stroke-width="2"/></svg>',
+// Pixel-art icon set (16x16 grid, chunky Q-style, neon palette).
+function pixelIcon(rows, palette) {
+  let rects = '';
+  rows.forEach((row, y) => {
+    let x = 0;
+    while (x < row.length) {
+      const ch = row[x];
+      if (ch === '.' || !palette[ch]) { x++; continue; }
+      let w = 1;
+      while (x + w < row.length && row[x + w] === ch) w++;
+      rects += `<rect x="${x}" y="${y}" width="${w}" height="1" fill="${palette[ch]}"/>`;
+      x += w;
+    }
+  });
+  return `<svg viewBox="0 0 16 16" shape-rendering="crispEdges">${rects}</svg>`;
+}
+
+const PIXEL_MAPS = {
+  folder: { pal: { o: '#92400e', f: '#fbbf24', h: '#fde68a', s: '#f59e0b' }, rows: [
+    '................',
+    '..oooo..........',
+    '.ohhhho.........',
+    '.ohhhhoooooooo..',
+    '.ohhhhffffffffo.',
+    '.ofhhhffffffffo.',
+    '.ofhhhffffffffo.',
+    '.offfffffffffo..',
+    '.offfffffffffo..',
+    '.offfffffffffo..',
+    '.offfffffffffo..',
+    '.offfffffffffo..',
+    '.ossssssssssso..',
+    '.oooooooooooooo.',
+    '................',
+    '................',
+  ] },
+  image: { pal: { o: '#0e7490', s: '#a5f3fc', y: '#facc15', g: '#22c55e', d: '#16a34a' }, rows: [
+    '................',
+    '.oooooooooooooo.',
+    '.osssssssssssso.',
+    '.ossyysssssssso.',
+    '.ossyysssssssso.',
+    '.osssssssgggsso.',
+    '.osssssgggggso..',
+    '.ossdgggggggso..',
+    '.osddgggggggso..',
+    '.osddgggggggso..',
+    '.oooooooooooooo.',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+  ] },
+  video: { pal: { o: '#9d174d', d: '#1f2937', p: '#f472b6', w: '#fdf2f8' }, rows: [
+    '................',
+    '.oooooooooooooo.',
+    '.oddddddddddddo.',
+    '.oddddwwddddddo.',
+    '.oddddwwwdddddo.',
+    '.oddddwwwwdddo..',
+    '.oddddwwwwwdddo.',
+    '.oddddwwwwdddo..',
+    '.oddddwwwdddddo.',
+    '.oddddwwddddddo.',
+    '.oddddddddddddo.',
+    '.oooooooooooooo.',
+    '................',
+    '................',
+    '................',
+    '................',
+  ] },
+  audio: { pal: { o: '#5b21b6', v: '#8b5cf6', l: '#c4b5fd' }, rows: [
+    '................',
+    '.....ooooooo....',
+    '.....ovvvvvvo...',
+    '.....ovvvvvvvo..',
+    '.....ov.....vo..',
+    '.....ov.........',
+    '.....ov.........',
+    '.....ov.........',
+    '.....ov.........',
+    '..ooooo.........',
+    '.ovvvvvvo.......',
+    '.ovvvvvvo.......',
+    '.ovvvvvvo.......',
+    '..ooooo.........',
+    '................',
+    '................',
+  ] },
+  archive: { pal: { o: '#92400e', f: '#f59e0b', z: '#fef3c7', s: '#d97706' }, rows: [
+    '................',
+    '.oooooooooooooo.',
+    '.offfffzzfffffo.',
+    '.offfffzzfffffo.',
+    '.offfffzzfffffo.',
+    '.oooooooooooooo.',
+    '.offfffzzfffffo.',
+    '.offfffzzfffffo.',
+    '.offfffzzfffffo.',
+    '.offfffzzfffffo.',
+    '.ossssszzssssso.',
+    '.oooooooooooooo.',
+    '................',
+    '................',
+    '................',
+    '................',
+  ] },
+  pdf: { pal: { o: '#64748b', w: '#f8fafc', r: '#ef4444', g: '#cbd5e1' }, rows: [
+    '....oooooooo....',
+    '....owwwwwwo....',
+    '....owwwwwwo....',
+    '....owwwwwwo....',
+    '....orrrrrro....',
+    '....orwwrrro....',
+    '....orrrrrro....',
+    '....owwwwwwo....',
+    '....owggggwo....',
+    '....owwwwwwo....',
+    '....owggggwo....',
+    '....owwwwwwo....',
+    '....oooooooo....',
+    '................',
+    '................',
+    '................',
+  ] },
+  doc: { pal: { o: '#64748b', w: '#f8fafc', b: '#3b82f6', g: '#cbd5e1', f: '#e2e8f0' }, rows: [
+    '....oooooooo....',
+    '....owwwwwffo...',
+    '....owwwwwffo...',
+    '....owwwwwwwo...',
+    '....owbbbbwo....',
+    '....owwwwwwo....',
+    '....owggggwo....',
+    '....owwwwwwo....',
+    '....owggggwo....',
+    '....owwwwwwo....',
+    '....owggggwo....',
+    '....owwwwwwo....',
+    '....oooooooo....',
+    '................',
+    '................',
+    '................',
+  ] },
+  sheet: { pal: { o: '#166534', g: '#22c55e', w: '#f0fdf4', d: '#15803d' }, rows: [
+    '................',
+    '.oooooooooooooo.',
+    '.oggggggggggggo.',
+    '.owwwdwwwdwwwwo.',
+    '.owwwdwwwdwwwwo.',
+    '.oddddddddddddo.',
+    '.owwwdwwwdwwwwo.',
+    '.owwwdwwwdwwwwo.',
+    '.oddddddddddddo.',
+    '.owwwdwwwdwwwwo.',
+    '.owwwdwwwdwwwwo.',
+    '.oooooooooooooo.',
+    '................',
+    '................',
+    '................',
+    '................',
+  ] },
+  slides: { pal: { o: '#9a3412', s: '#fb923c', w: '#fff7ed', d: '#ea580c' }, rows: [
+    '................',
+    '.oooooooooooooo.',
+    '.osssssssssssso.',
+    '.oswwwwwwwwwwso.',
+    '.oswwddddddwwso.',
+    '.oswwdwwwwdwwso.',
+    '.oswwdwwwwdwwso.',
+    '.oswwddddddwwso.',
+    '.oswwwwwwwwwwso.',
+    '.osssssssssssso.',
+    '.oooooooooooooo.',
+    '.......oo.......',
+    '.....oooooo.....',
+    '................',
+    '................',
+    '................',
+  ] },
+  code: { pal: { o: '#030712', d: '#111827', l: '#a3e635', c: '#22d3ee' }, rows: [
+    '................',
+    '.oooooooooooooo.',
+    '.oddddddddddddo.',
+    '.odddllddlldddo.',
+    '.odllddddddlldo.',
+    '.odlddccccddlldo',
+    '.odlddccccddlldo',
+    '.odllddddddlldo.',
+    '.odddllddlldddo.',
+    '.oddddddddddddo.',
+    '.oddddddddddddo.',
+    '.oooooooooooooo.',
+    '................',
+    '................',
+    '................',
+    '................',
+  ] },
+  package: { pal: { o: '#7c2d12', b: '#fb923c', t: '#ffedd5', s: '#ea580c' }, rows: [
+    '................',
+    '...oooooooooo...',
+    '..obbbbbbbbbbo..',
+    '.obbbbbttbbbbbo.',
+    '.obbbbbttbbbbbo.',
+    '.oooooooooooooo.',
+    '.obbbbbttbbbbbo.',
+    '.obbbbbttbbbbbo.',
+    '.obbbbbttbbbbbo.',
+    '.obbbbbttbbbbbo.',
+    '.osssssttssssso.',
+    '.oooooooooooooo.',
+    '................',
+    '................',
+    '................',
+    '................',
+  ] },
+  file: { pal: { o: '#64748b', w: '#f1f5f9', g: '#cbd5e1', f: '#e2e8f0' }, rows: [
+    '....oooooooo....',
+    '....owwwwwffo...',
+    '....owwwwwffo...',
+    '....owwwwwwwo...',
+    '....owwwwwwo....',
+    '....owggggwo....',
+    '....owwwwwwo....',
+    '....owggggwo....',
+    '....owwwwwwo....',
+    '....owggggwo....',
+    '....owwwwwwo....',
+    '....owwwwwwo....',
+    '....oooooooo....',
+    '................',
+    '................',
+    '................',
+  ] },
+  link: { pal: { o: '#155e75', c: '#22d3ee', l: '#a5f3fc' }, rows: [
+    '................',
+    '....oooo........',
+    '..ooccccoo......',
+    '..oc....co......',
+    '..oc....co..oo..',
+    '...oc..co.oocco.',
+    '....occo.oc..co.',
+    '....occo.oc..co.',
+    '..ooc..co.oc..co',
+    '..oc....co..oo..',
+    '..oc....co......',
+    '..ooccccoo......',
+    '....oooo........',
+    '................',
+    '................',
+    '................',
+  ] },
 };
+
+const SVG_ICONS = Object.fromEntries(
+  Object.entries(PIXEL_MAPS).map(([k, v]) => [k, pixelIcon(v.rows, v.pal)])
+);
+
 function iconKindFor(entry) {
   if (entry.type === 'dir') return 'folder';
   if (entry.type === 'link') return 'link';
@@ -539,7 +786,7 @@ async function showPreviewImage() {
       els.previewLoading.textContent = t('opFailed', name);
       els.previewLoading.classList.remove('hidden');
     };
-    els.previewImg.onload = () => els.previewLoading.classList.add('hidden');
+    els.previewImg.onload = () => { els.previewLoading.classList.add('hidden'); preview.dataUrl = r.dataUrl; };
     els.previewImg.src = r.dataUrl;
   } else {
     els.previewImg.removeAttribute('src');
@@ -650,6 +897,12 @@ function entryContextMenu(side, entry, x, y) {
   }
   items.push({ sep: true });
   items.push({ label: t('rename'), disabled: !single, action: renameSelected });
+  items.push({ label: t('menuCopyName'), disabled: !single, action: async () => {
+    const name = [...st.selected][0];
+    if (!name) return;
+    await api.copyText(name);
+    log(t('copiedName', name), 'ok');
+  } });
   items.push({ label: t('delete'), danger: true, action: deleteSelected });
   items.push({ sep: true });
   items.push({ label: t('newFolder'), action: newFolderInActivePane });
@@ -705,6 +958,22 @@ applyCollapse();
 els.previewOverlay.addEventListener('contextmenu', (ev) => {
   ev.preventDefault();
   showContextMenu(ev.clientX, ev.clientY, [
+    { label: t('menuCopyImage'), action: async () => {
+        if (!preview.dataUrl) return;
+        const r = await api.copyImage(preview.dataUrl);
+        if (r.ok) log(t('copiedImage', preview.names[preview.index]), 'ok');
+        else log(r.error || 'copy failed', 'fail');
+      } },
+    ...(preview.side === 'remote' ? [{ label: t('menuDownloadThis'), action: () => {
+        const name = preview.names[preview.index];
+        startTransfer('pull', [joinRemote(preview.dir, name)]);
+      } }] : []),
+    { label: t('menuCopyName'), action: async () => {
+        const name = preview.names[preview.index];
+        await api.copyText(name);
+        log(t('copiedName', name), 'ok');
+      } },
+    { sep: true },
     { label: t('previewDeleteBtn'), danger: true, action: deletePreviewImage },
     { sep: true },
     { label: t('menuPrev'), action: () => stepPreview(-1) },

@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, clipboard, nativeImage } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
@@ -371,6 +371,22 @@ ipcMain.handle('dialog:pickAdb', async () => {
   });
   if (r.canceled || !r.filePaths.length) return { ok: false };
   return { ok: true, path: r.filePaths[0] };
+});
+
+ipcMain.handle('clipboard:copyText', async (_e, text) => {
+  clipboard.writeText(String(text || ''));
+  return { ok: true };
+});
+
+ipcMain.handle('clipboard:copyImage', async (_e, dataUrl) => {
+  try {
+    const img = nativeImage.createFromDataURL(dataUrl);
+    if (img.isEmpty()) return { ok: false, error: 'empty image' };
+    clipboard.writeImage(img);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: String(err && err.message ? err.message : err) };
+  }
 });
 
 ipcMain.handle('dialog:pickFiles', async () => {
