@@ -25,5 +25,6 @@ contextBridge.exposeInMainWorld('droidboy', {
   pickFiles: () => ipcRenderer.invoke('dialog:pickFiles'),
   copyImage: (dataUrl) => ipcRenderer.invoke('clipboard:copyImage', dataUrl),
   copyText: (text) => ipcRenderer.invoke('clipboard:copyText', text),
+  copyFile: (side, serial, filePath) => ipcRenderer.invoke('clipboard:copyFile', { side, serial, filePath }),
   getPathForFile: (file) => webUtils.getPathForFile(file),
 });

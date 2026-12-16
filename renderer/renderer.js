@@ -27,8 +27,9 @@ const I18N = {
     menuRefreshPane: '刷新此栏', menuPrev: '上一张', menuNext: '下一张',
     menuClosePreview: '关闭预览',
     expandPane: '展开此栏',
-    menuCopyImage: '复制图片', menuDownloadThis: '下载这张到 Mac', menuCopyName: '复制文件名',
+    menuCopyImage: '复制图片', menuDownloadThis: '下载这张到 Mac', menuCopyName: '复制文件名', menuCopyFile: '复制文件',
     copiedImage: (n) => `✓ 已复制图片「${n}」，可直接粘贴`, copiedName: (n) => `✓ 已复制文件名「${n}」`,
+    copiedFile: (n) => `✓ 已复制文件「${n}」，到访达按 ⌘V 粘贴`,
     transferTitle: '传输',
     noDevice: '未检测到设备',
     deviceReady: (m, s) => `已连接：${m || s}`,
@@ -86,8 +87,9 @@ const I18N = {
     menuRefreshPane: 'Refresh Pane', menuPrev: 'Previous', menuNext: 'Next',
     menuClosePreview: 'Close Preview',
     expandPane: 'Expand pane',
-    menuCopyImage: 'Copy Image', menuDownloadThis: 'Download to Mac', menuCopyName: 'Copy File Name',
+    menuCopyImage: 'Copy Image', menuDownloadThis: 'Download to Mac', menuCopyName: 'Copy File Name', menuCopyFile: 'Copy File',
     copiedImage: (n) => `✓ Copied image "${n}" — paste anywhere`, copiedName: (n) => `✓ Copied file name "${n}"`,
+    copiedFile: (n) => `✓ Copied file "${n}" — paste in Finder with ⌘V`,
     colName: 'Name', colSize: 'Size', colDate: 'Modified',
     transferTitle: 'Transfers',
     noDevice: 'No device detected',
@@ -898,6 +900,25 @@ function entryContextMenu(side, entry, x, y) {
   }
   items.push({ sep: true });
   items.push({ label: t('rename'), disabled: !single, action: renameSelected });
+  const selEntry = single ? pane.entries.find((e) => e.name === [...st.selected][0]) : null;
+  if (selEntry && selEntry.type === 'file' && isImageName(selEntry.name)) {
+    items.push({ label: t('menuCopyImage'), action: async () => {
+      const filePath = (side === 'local' ? localJoin : remoteJoin)(pane.dir, selEntry.name);
+      const img = await api.previewImageData({ side, serial: state.serial, filePath });
+      if (!img.ok) { log(img.error || 'copy failed', 'fail'); return; }
+      const r = await api.copyImage(img.dataUrl);
+      if (r.ok) log(t('copiedImage', selEntry.name), 'ok');
+      else log(r.error || 'copy failed', 'fail');
+    } });
+  }
+  if (selEntry && selEntry.type === 'file') {
+    items.push({ label: t('menuCopyFile'), action: async () => {
+      const filePath = (side === 'local' ? localJoin : remoteJoin)(pane.dir, selEntry.name);
+      const r = await api.copyFile(side, state.serial, filePath);
+      if (r.ok) log(t('copiedFile', selEntry.name), 'ok');
+      else log(r.error || 'copy failed', 'fail');
+    } });
+  }
   items.push({ label: t('menuCopyName'), disabled: !single, action: async () => {
     const name = [...st.selected][0];
     if (!name) return;
@@ -967,7 +988,7 @@ els.previewOverlay.addEventListener('contextmenu', (ev) => {
       } },
     ...(preview.side === 'remote' ? [{ label: t('menuDownloadThis'), action: () => {
         const name = preview.names[preview.index];
-        startTransfer('pull', [joinRemote(preview.dir, name)]);
+        startTransfer('pull', [remoteJoin(preview.dir, name)]);
       } }] : []),
     { label: t('menuCopyName'), action: async () => {
         const name = preview.names[preview.index];

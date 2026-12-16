@@ -373,6 +373,18 @@ ipcMain.handle('dialog:pickAdb', async () => {
   return { ok: true, path: r.filePaths[0] };
 });
 
+ipcMain.handle('clipboard:copyFile', async (_e, { side, serial, filePath }) => {
+  try {
+    const localPath = side === 'local' ? filePath : await ensurePreviewCached(serial, filePath);
+    if (!fs.existsSync(localPath)) return { ok: false, error: 'file not found' };
+    const url = 'file://' + localPath.split('/').map(encodeURIComponent).join('/');
+    clipboard.writeBuffer('public.file-url', Buffer.from(url, 'utf8'));
+    return { ok: true, localPath };
+  } catch (err) {
+    return { ok: false, error: String(err && err.message ? err.message : err) };
+  }
+});
+
 ipcMain.handle('clipboard:copyText', async (_e, text) => {
   clipboard.writeText(String(text || ''));
   return { ok: true };
