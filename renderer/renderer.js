@@ -900,7 +900,7 @@ function entryContextMenu(side, entry, x, y) {
   }
   items.push({ sep: true });
   items.push({ label: t('rename'), disabled: !single, action: renameSelected });
-  const selEntry = single ? pane.entries.find((e) => e.name === [...st.selected][0]) : null;
+  const selEntry = single ? pane.entries.find((e) => e.name === [...pane.selected][0]) : null;
   if (selEntry && selEntry.type === 'file' && isImageName(selEntry.name)) {
     items.push({ label: t('menuCopyImage'), action: async () => {
       const filePath = (side === 'local' ? localJoin : remoteJoin)(pane.dir, selEntry.name);
@@ -920,7 +920,7 @@ function entryContextMenu(side, entry, x, y) {
     } });
   }
   items.push({ label: t('menuCopyName'), disabled: !single, action: async () => {
-    const name = [...st.selected][0];
+    const name = [...pane.selected][0];
     if (!name) return;
     await api.copyText(name);
     log(t('copiedName', name), 'ok');
