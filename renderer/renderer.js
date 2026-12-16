@@ -1532,6 +1532,10 @@ $('deviceRename').addEventListener('click', async () => {
 // Init
 // ---------------------------------------------------------------------------
 (async function init() {
+  try {
+    const v = await api.appVersion();
+    if (v) $('appVersion').textContent = 'v' + v;
+  } catch (_) { /* keep the version baked into the HTML */ }
   const s = await api.getSettings();
   state.deviceAliases = s.deviceAliases || {};
   lang = s.lang === 'en' ? 'en' : 'zh';

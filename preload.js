@@ -2,6 +2,7 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('droidboy', {
+  appVersion: () => ipcRenderer.invoke('app:version'),
   getDevices: () => ipcRenderer.invoke('adb:devices'),
   listRemote: (serial, dir) => ipcRenderer.invoke('adb:listRemote', serial, dir),
   listLocal: (dir) => ipcRenderer.invoke('fs:listLocal', dir),

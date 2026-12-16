@@ -352,6 +352,8 @@ ipcMain.handle('ql:preview', async (_e, { side, serial, filePaths }) => {
 // ---------------------------------------------------------------------------
 // IPC: settings & dialogs
 // ---------------------------------------------------------------------------
+ipcMain.handle('app:version', async () => app.getVersion());
+
 ipcMain.handle('settings:get', async () => ({
   ...loadSettings(),
   resolvedAdbPath: resolveAdbPath(),

@@ -34,7 +34,7 @@
     },
     "productName": "DroidBoy"
   },
-  "description": "Open-source Mac ⇄ Android file transfer over ADB (no MTP). Dual-pane, drag-and-drop, bundled adb.",
+  "description": "Open-source Mac \u21c4 Android file transfer over ADB (no MTP). Dual-pane, drag-and-drop, bundled adb.",
   "devDependencies": {
     "electron": "^33.2.0",
     "electron-builder": "^25.1.8"
@@ -45,10 +45,10 @@
   "scripts": {
     "dist": "electron-builder --mac zip --arm64",
     "start": "electron .",
-    "test": "node test/parser.test.js && node test/quoting.test.js && node test/no-stray-vars.test.js",
+    "test": "node test/parser.test.js && node test/quoting.test.js && node test/no-stray-vars.test.js && node test/context-menu.test.js",
     "fetch-adb": "bash scripts/fetch-adb.sh",
     "predist": "bash scripts/fetch-adb.sh"
   },
-  "version": "1.0.9",
+  "version": "1.0.10",
   "productName": "DroidBoy"
 }
